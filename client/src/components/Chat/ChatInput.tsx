@@ -46,7 +46,12 @@ function buildHighlightParts(
 ): HighlightPart[] {
   if (!text) return [{ type: "text", value: "" }];
 
-  type Hit = { start: number; end: number; type: "mention" | "task"; value: string };
+  type Hit = {
+    start: number;
+    end: number;
+    type: "mention" | "task";
+    value: string;
+  };
   const hits: Hit[] = [];
 
   const mentions = [...mentionRefs].sort(
@@ -62,7 +67,9 @@ function buildHighlightParts(
       if (idx === -1) break;
       const end = idx + token.length;
       const overlaps = hits.some((h) => idx < h.end && end > h.start);
-      if (!overlaps) hits.push({ start: idx, end, type: "mention", value: token });
+      if (!overlaps) {
+        hits.push({ start: idx, end, type: "mention", value: token });
+      }
       from = end;
     }
   }
@@ -75,7 +82,9 @@ function buildHighlightParts(
       if (idx === -1) break;
       const end = idx + token.length;
       const overlaps = hits.some((h) => idx < h.end && end > h.start);
-      if (!overlaps) hits.push({ start: idx, end, type: "task", value: token });
+      if (!overlaps) {
+        hits.push({ start: idx, end, type: "task", value: token });
+      }
       from = end;
     }
   }
@@ -115,13 +124,13 @@ const ChatInput = ({ handleSendMsg, members = [] }: Props) => {
   const [mentionRefs, setMentionRefs] = useState<MentionRef[]>([]);
   const [taskRefs, setTaskRefs] = useState<TaskRef[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
-  const highlightRef = useRef<HTMLDivElement>(null);
+  // After inserting a tag, restore caret once React has committed the new value
+  const pendingCaretRef = useRef<number | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const userId = getUserId();
   const userName = getUserName();
   const { projectId } = useParams();
 
-  // Load project tasks once per project
   useEffect(() => {
     if (!projectId) return;
 
@@ -170,6 +179,16 @@ const ChatInput = ({ handleSendMsg, members = [] }: Props) => {
     };
   }, [projectId, userId]);
 
+  // Restore caret after controlled value updates from mention/task insert
+  useEffect(() => {
+    if (pendingCaretRef.current == null || !inputRef.current) return;
+    const pos = pendingCaretRef.current;
+    pendingCaretRef.current = null;
+    inputRef.current.focus();
+    inputRef.current.setSelectionRange(pos, pos);
+    setCursorPos(pos);
+  }, [msg]);
+
   const highlightParts = useMemo(
     () => buildHighlightParts(msg, mentionRefs, taskRefs),
     [msg, mentionRefs, taskRefs]
@@ -187,7 +206,6 @@ const ChatInput = ({ handleSendMsg, members = [] }: Props) => {
     setCursorPos(pos);
     handleTyping();
 
-    // Drop refs that the user deleted from the text
     setMentionRefs((prev) => prev.filter((m) => value.includes(`@${m.name}`)));
     setTaskRefs((prev) => prev.filter((t) => value.includes(`#${t.name}`)));
 
@@ -222,27 +240,21 @@ const ChatInput = ({ handleSendMsg, members = [] }: Props) => {
     const token = `@${member.name} `;
     const newMsg =
       textBeforeCursor.substring(0, atIndex) + token + textAfterCursor;
+    const nextPos = atIndex + token.length;
 
+    pendingCaretRef.current = nextPos;
     setMsg(newMsg);
     setMentionRefs((prev) => {
       if (prev.some((m) => m.userId === member._id)) return prev;
       return [...prev, { userId: member._id, name: member.name }];
     });
     setShowMentionDropdown(false);
-    requestAnimationFrame(() => {
-      inputRef.current?.focus();
-      const pos = atIndex + token.length;
-      inputRef.current?.setSelectionRange(pos, pos);
-      setCursorPos(pos);
-    });
   };
 
   const insertTaskEmbed = (task: any) => {
     const textBeforeCursor = msg.substring(0, cursorPos);
     const textAfterCursor = msg.substring(cursorPos);
-    const slashMatch = textBeforeCursor.match(
-      /(?:^|\s)(\/task(?:\s+.*)?)$/i
-    );
+    const slashMatch = textBeforeCursor.match(/(?:^|\s)(\/task(?:\s+.*)?)$/i);
     let replaceStart = -1;
     if (slashMatch && slashMatch[1]) {
       replaceStart = textBeforeCursor.length - slashMatch[1].length;
@@ -255,19 +267,15 @@ const ChatInput = ({ handleSendMsg, members = [] }: Props) => {
     const token = `#${task.name} `;
     const newMsg =
       textBeforeCursor.substring(0, replaceStart) + token + textAfterCursor;
+    const nextPos = replaceStart + token.length;
 
+    pendingCaretRef.current = nextPos;
     setMsg(newMsg);
     setTaskRefs((prev) => {
       if (prev.some((t) => t.taskId === task._id)) return prev;
       return [...prev, { taskId: task._id, name: task.name }];
     });
     setShowTaskEmbed(false);
-    requestAnimationFrame(() => {
-      inputRef.current?.focus();
-      const pos = replaceStart + token.length;
-      inputRef.current?.setSelectionRange(pos, pos);
-      setCursorPos(pos);
-    });
   };
 
   const sendChat = (event: React.FormEvent<HTMLFormElement>) => {
@@ -289,6 +297,7 @@ const ChatInput = ({ handleSendMsg, members = [] }: Props) => {
     setTaskRefs([]);
     setShowMentionDropdown(false);
     setShowTaskEmbed(false);
+    pendingCaretRef.current = null;
 
     if (typingTimeoutRef.current) {
       clearTimeout(typingTimeoutRef.current);
@@ -311,6 +320,10 @@ const ChatInput = ({ handleSendMsg, members = [] }: Props) => {
           )
           .slice(0, 8)
       : allTasks.slice(0, 8);
+
+  // Shared typography so highlight overlay and caret stay pixel-aligned
+  const fieldTextClass =
+    "text-sm leading-normal font-normal tracking-normal";
 
   return (
     <>
@@ -386,12 +399,11 @@ const ChatInput = ({ handleSendMsg, members = [] }: Props) => {
             className="flex justify-between items-center gap-4 w-full"
             onSubmit={(event) => sendChat(event)}
           >
-            {/* Highlighted draft: backdrop shows colors; input is transparent caret */}
             <div className="relative w-full">
+              {/* Backdrop must match input metrics exactly (no extra padding/bold) */}
               <div
-                ref={highlightRef}
                 aria-hidden
-                className="absolute inset-0 p-2 pointer-events-none overflow-hidden whitespace-pre text-sm leading-normal"
+                className={`absolute inset-0 p-2 pointer-events-none overflow-hidden whitespace-pre ${fieldTextClass}`}
               >
                 {msg.length === 0 ? (
                   <span className="text-default-400">
@@ -403,7 +415,7 @@ const ChatInput = ({ handleSendMsg, members = [] }: Props) => {
                       return (
                         <span
                           key={i}
-                          className="rounded px-0.5 font-semibold text-blue-700 bg-blue-100 dark:text-blue-200 dark:bg-blue-900/50"
+                          className="rounded-sm text-blue-700 bg-blue-100/90 dark:text-blue-200 dark:bg-blue-900/50"
                           dangerouslySetInnerHTML={{
                             __html: escapeHtml(part.value),
                           }}
@@ -414,7 +426,7 @@ const ChatInput = ({ handleSendMsg, members = [] }: Props) => {
                       return (
                         <span
                           key={i}
-                          className="rounded px-0.5 font-semibold text-orange-700 bg-orange-100 dark:text-orange-200 dark:bg-orange-900/50"
+                          className="rounded-sm text-orange-700 bg-orange-100/90 dark:text-orange-200 dark:bg-orange-900/50"
                           dangerouslySetInnerHTML={{
                             __html: escapeHtml(part.value),
                           }}
@@ -424,7 +436,7 @@ const ChatInput = ({ handleSendMsg, members = [] }: Props) => {
                     return (
                       <span
                         key={i}
-                        className="text-default-900 dark:text-white-100"
+                        className="text-default-900 dark:text-white"
                         dangerouslySetInnerHTML={{
                           __html: escapeHtml(part.value),
                         }}
@@ -436,8 +448,23 @@ const ChatInput = ({ handleSendMsg, members = [] }: Props) => {
               <input
                 ref={inputRef}
                 type="text"
-                className="relative w-full p-2 rounded-md border-none bg-transparent text-transparent caret-black dark:caret-white placeholder:text-transparent focus:outline-none text-sm leading-normal"
+                className={`relative w-full p-2 rounded-md border-none bg-transparent text-transparent caret-black dark:caret-white placeholder:text-transparent focus:outline-none ${fieldTextClass}`}
                 onChange={handleChange}
+                onSelect={(e) => {
+                  const pos =
+                    (e.target as HTMLInputElement).selectionStart || 0;
+                  setCursorPos(pos);
+                }}
+                onClick={(e) => {
+                  const pos =
+                    (e.target as HTMLInputElement).selectionStart || 0;
+                  setCursorPos(pos);
+                }}
+                onKeyUp={(e) => {
+                  const pos =
+                    (e.target as HTMLInputElement).selectionStart || 0;
+                  setCursorPos(pos);
+                }}
                 value={msg}
                 autoFocus
                 spellCheck={false}
