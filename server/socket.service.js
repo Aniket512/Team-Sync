@@ -3,6 +3,9 @@ const Redis = require("ioredis");
 const { createAdapter } = require("@socket.io/redis-adapter");
 const logger = require("./utils/logger");
 const Excalidraw = require("./models/Excalidraw");
+const {
+  reconcileExcalidrawElements,
+} = require("./utils/excalidrawReconcile");
 
 /**
  * Socket server — Redis is required for presence + multi-instance fan-out.
@@ -242,7 +245,7 @@ const createSocketServer = async (server, clientOrigin, redisUrl) => {
       try {
         await Excalidraw.findOneAndUpdate(
           { projectId },
-          { $setOnInsert: { elements: [] } },
+          { $setOnInsert: { elements: [], files: {} } },
           { upsert: true, new: true }
         );
       } catch (error) {
@@ -252,18 +255,41 @@ const createSocketServer = async (server, clientOrigin, redisUrl) => {
       }
     });
 
+    // socket.to = everyone in the room EXCEPT the sender (avoids echo loop).
+    // io.to would bounce the scene back to the drawer and re-trigger onChange.
     socket.on("send-data", (data) => {
       if (!data?.projectId || !Array.isArray(data.elements)) return;
-      io.to(data.projectId).emit("receive-data", { elements: data.elements });
+      socket.to(data.projectId).emit("receive-data", {
+        projectId: data.projectId,
+        elements: data.elements,
+        files: data.files || undefined,
+      });
     });
 
     socket.on("save-draw", async (data) => {
       if (!data?.projectId || !Array.isArray(data.elements)) return;
 
       try {
+        const existing = await Excalidraw.findOne({ projectId: data.projectId });
+        // Merge by element id + version so concurrent drawers do not wipe each other
+        const mergedElements = reconcileExcalidrawElements(
+          existing?.elements || [],
+          data.elements
+        );
+        // Merge file maps; keep orphans rather than dropping remote images
+        const mergedFiles = {
+          ...(existing?.files && typeof existing.files === "object"
+            ? existing.files
+            : {}),
+          ...(data.files && typeof data.files === "object" ? data.files : {}),
+        };
+
         await Excalidraw.findOneAndUpdate(
           { projectId: data.projectId },
-          { elements: data.elements },
+          {
+            elements: mergedElements,
+            files: mergedFiles,
+          },
           { upsert: true }
         );
       } catch (error) {
