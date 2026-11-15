@@ -299,14 +299,6 @@ const createSocketServer = async (server, clientOrigin, redisUrl) => {
       }
     });
 
-    socket.on("send-task-embed", (data) => {
-      if (!data?.projectId || !data?.task) return;
-      io.to(data.projectId).emit("task-embed-receive", {
-        task: data.task,
-        sentBy: data.sentBy,
-      });
-    });
-
     socket.on("disconnect", async () => {
       const meta = await removeSocketFromUser(socket.id);
       if (!meta) return;

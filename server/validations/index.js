@@ -24,11 +24,6 @@ const { createInvitationSchema } = require("./invitationValidations");
 
 const { createMessageSchema } = require("./messageValidations");
 
-const {
-  createExcalidrawSchema,
-  saveExcalidrawSchema,
-} = require("./excalidrawValidations");
-
 module.exports = {
   // Projects
   createProjectSchema,
@@ -45,7 +40,4 @@ module.exports = {
   createInvitationSchema,
   // Messages
   createMessageSchema,
-  // Excalidraws
-  createExcalidrawSchema,
-  saveExcalidrawSchema,
 };

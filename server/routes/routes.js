@@ -4,7 +4,6 @@ const { taskRouter } = require("./tasks.routes");
 const { invitationRouter } = require("./invitations.routes");
 const { notificationRouter } = require("./notifications.routes");
 const { surveyRouter } = require("./surveys.routes");
-const { excalidrawRouter } = require("./excalidraws.routes");
 const { messageRouter } = require("./messages.routes");
 const { analyticsRouter } = require("./analytics.routes");
 const router = express.Router();
@@ -14,7 +13,7 @@ router.use("/tasks", taskRouter);
 router.use("/invitations", invitationRouter);
 router.use("/notifications", notificationRouter);
 router.use("/surveys", surveyRouter);
-router.use("/excalidraws", excalidrawRouter);
+// Whiteboard is loaded via GET /projects/:id/excalidraws (not a separate /excalidraws router)
 router.use("/messages", messageRouter);
 router.use("/analytics", analyticsRouter);
 

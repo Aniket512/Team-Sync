@@ -14,7 +14,6 @@
  *   ├── surveyValidations.js
  *   ├── invitationValidations.js
  *   ├── messageValidations.js
- *   ├── excalidrawValidations.js
  *   └── index.js (centralized export)
  */
 
