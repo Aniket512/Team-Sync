@@ -1,6 +1,6 @@
 /**
- * Centralized validation schemas export
- * Import schemas from here: const { createProjectSchema } = require("../validations");
+ * Centralized validation schemas.
+ * Import from here: const { createProjectSchema } = require("../validations");
  */
 
 const {
@@ -20,24 +20,27 @@ const {
   submitSurveyAnswerSchema,
 } = require("./surveyValidations");
 
-const { createInvitationSchema } = require("./invitationValidations");
+const {
+  createInvitationSchema,
+  handleInvitationSchema,
+} = require("./invitationValidations");
 
-const { createMessageSchema } = require("./messageValidations");
+const {
+  createMessageSchema,
+  getMessagesSchema,
+} = require("./messageValidations");
 
 module.exports = {
-  // Projects
   createProjectSchema,
   patchProjectSchema,
-  // Tasks
   createTaskSchema,
   patchTaskSchema,
   addTaskCommentSchema,
-  // Surveys
   createSurveySchema,
   patchSurveySchema,
   submitSurveyAnswerSchema,
-  // Invitations
   createInvitationSchema,
-  // Messages
+  handleInvitationSchema,
   createMessageSchema,
+  getMessagesSchema,
 };

@@ -1,15 +1,22 @@
 import axios from "axios";
-import { getAccessToken, isUserLoggedIn, setUserLoggedOut } from "../configs/auth";
+import {
+  getAccessToken,
+  isUserLoggedIn,
+  setUserLoggedOut,
+} from "../configs/auth";
+import { API_URL } from "./urls";
 
-const BASE_API_URL =
-  process.env.API_URL || "https://team-sync-lyce.onrender.com/api";
-
-const handleUnauthorizedError = (error: any) => {
-  if (error?.response?.status === 401) {
+const handleUnauthorizedError = (error: unknown) => {
+  const status = (error as { response?: { status?: number } })?.response
+    ?.status;
+  if (status === 401) {
     if (isUserLoggedIn()) {
       setUserLoggedOut();
     }
-    window.location.href = "/login";
+    // Avoid a redirect loop if 401 happens on the login page itself
+    if (window.location.pathname !== "/login") {
+      window.location.href = "/login";
+    }
   }
   return Promise.reject(error);
 };
@@ -28,16 +35,18 @@ const addAuthHeader = (config: any) => {
 };
 
 const apiClient = axios.create({
-  baseURL: BASE_API_URL,
+  baseURL: API_URL,
   headers: {
     "Content-Type": "application/json",
   },
 });
 
-apiClient.interceptors.request.use(addAuthHeader, (error) => Promise.reject(error));
-apiClient.interceptors.response.use((response) => response, handleUnauthorizedError);
-
-axios.interceptors.request.use(addAuthHeader, (error) => Promise.reject(error));
-axios.interceptors.response.use((response) => response, handleUnauthorizedError);
+apiClient.interceptors.request.use(addAuthHeader, (error) =>
+  Promise.reject(error)
+);
+apiClient.interceptors.response.use(
+  (response) => response,
+  handleUnauthorizedError
+);
 
 export default apiClient;

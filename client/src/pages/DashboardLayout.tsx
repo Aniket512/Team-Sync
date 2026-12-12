@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Outlet, useParams } from "react-router-dom";
+import { Outlet, useNavigate, useParams } from "react-router-dom";
 import { Notifications } from "../components/ui/Notifications";
 import { UserNav } from "../components/ui/UserNav";
 import { Button } from "@nextui-org/react";
@@ -10,8 +10,10 @@ import { useAppDispatch } from "../redux/hooks";
 import { setCurrentProject } from "../redux/slices/projectSlice";
 import { getOrUpdateProject } from "../api/urls";
 import { getUserId } from "../configs/auth";
-import { socket } from "../configs/SocketProvider";
+import { connectSocket, socket } from "../configs/SocketProvider";
 import apiClient from "../api/apiClient";
+import { toast } from "react-toastify";
+import { getErrorMessage } from "../utils/getErrorMessage";
 
 export const DashboardLayout = () => {
   const { projectId } = useParams();
@@ -19,28 +21,41 @@ export const DashboardLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const dispatch = useAppDispatch();
   const socketRef = useRef(socket);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!projectId) {
       return;
     }
+    let cancelled = false;
     apiClient
       .get(getOrUpdateProject(projectId))
       .then((res) => {
-        dispatch(setCurrentProject(res?.data));
+        if (!cancelled) {
+          dispatch(setCurrentProject(res?.data));
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        toast.error(getErrorMessage(err, "Failed to load project"));
+        if (err?.response?.status === 403 || err?.response?.status === 404) {
+          navigate("/projects");
+        }
       });
-  }, [dispatch, projectId]);
-  
+    return () => {
+      cancelled = true;
+    };
+  }, [dispatch, projectId, navigate]);
+
   // Register presence on mount, project change, and every socket reconnect
   useEffect(() => {
     if (!userId || !projectId) return;
 
-    // Capture socket once so cleanup uses the same instance (eslint exhaustive-deps)
+    connectSocket();
     const activeSocket = socketRef.current;
 
     const joinPresence = () => {
       activeSocket.emit("add-user", userId, projectId);
-      // Ask server for a fresh online list (covers late Dashboard listeners)
       activeSocket.emit("request-users", projectId);
     };
 
@@ -49,7 +64,6 @@ export const DashboardLayout = () => {
 
     return () => {
       activeSocket.off("connect", joinPresence);
-      // Leave this project's presence when navigating away / unmounting
       activeSocket.emit("leave-user");
     };
   }, [userId, projectId]);

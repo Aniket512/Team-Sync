@@ -16,29 +16,34 @@ import { useAppDispatch } from "../../redux/hooks";
 import { toast } from "react-toastify";
 import { getProjects } from "../../api/urls";
 import apiClient from "../../api/apiClient";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 
 const initialState = {
   name: "",
   description: "",
 };
+
 export default function AddProject() {
   const { isOpen, onOpen, onOpenChange, onClose } = useDisclosure();
   const [project, setProject] = useState<InputProject>(initialState);
+  const [submitting, setSubmitting] = useState(false);
   const dispatch = useAppDispatch();
 
   const handleCreate = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
     apiClient
       .post(getProjects(), project)
       .then((res) => {
         dispatch(addProject(res?.data));
+        setProject(initialState);
+        onClose();
       })
       .catch((err) => {
-        console.error(err);
-        toast.error(err.response.data.message);
+        toast.error(getErrorMessage(err, "Failed to create project"));
       })
-    setProject(initialState);
-    onClose();
+      .finally(() => setSubmitting(false));
   };
 
   return (
@@ -84,7 +89,12 @@ export default function AddProject() {
                 <MyButton color="danger" variant="flat" onPress={onClose}>
                   Close
                 </MyButton>
-                <MyButton type="submit" form="project-form" color="slate">
+                <MyButton
+                  type="submit"
+                  form="project-form"
+                  color="slate"
+                  isDisabled={submitting}
+                >
                   Create
                 </MyButton>
               </ModalFooter>

@@ -12,10 +12,12 @@ const userSchema = new mongoose.Schema(
       unique: true,
       max: 50,
     },
+    // Never selected by default — avoids hash leaks on populate()
     password: {
       type: String,
       required: true,
       min: 8,
+      select: false,
     },
     image: {
       type: String,

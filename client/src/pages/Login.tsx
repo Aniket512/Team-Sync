@@ -4,9 +4,10 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import SignInButton from "../components/ui/SignInButton";
 import { setUserLoggedIn } from "../configs/auth";
+import { connectSocket } from "../configs/SocketProvider";
 import teamImg from "../assets/team.png";
 import { loginUrl } from "../api/urls";
-
+import { getErrorMessage } from "../utils/getErrorMessage";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -15,11 +16,11 @@ export default function Login() {
       .post(loginUrl(), response)
       .then((res) => {
         setUserLoggedIn(res?.data);
+        connectSocket();
         navigate("/projects");
       })
       .catch((err) => {
-        console.error(err);
-        toast.error(err.message);
+        toast.error(getErrorMessage(err, "Login failed"));
       });
   };
 

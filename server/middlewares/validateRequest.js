@@ -12,7 +12,8 @@ const validateRequest = (schema) => {
       return next(new AppError(`Validation error: ${messages.join(", ")}`, 400));
     }
 
-    req.validated = value;
+    // Replace body with the stripped/validated payload
+    req.body = value;
     next();
   };
 };
@@ -29,7 +30,7 @@ const validateQuery = (schema) => {
       return next(new AppError(`Query validation error: ${messages.join(", ")}`, 400));
     }
 
-    req.validated = { ...req.validated, ...value };
+    req.query = value;
     next();
   };
 };

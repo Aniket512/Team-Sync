@@ -13,7 +13,7 @@ router.use("/tasks", taskRouter);
 router.use("/invitations", invitationRouter);
 router.use("/notifications", notificationRouter);
 router.use("/surveys", surveyRouter);
-// Whiteboard is loaded via GET /projects/:id/excalidraws (not a separate /excalidraws router)
+// Whiteboard lives on GET /projects/:id/excalidraws (not a separate router)
 router.use("/messages", messageRouter);
 router.use("/analytics", analyticsRouter);
 

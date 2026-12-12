@@ -1,5 +1,6 @@
 const Notification = require("../models/Notification");
 const logger = require("../utils/logger");
+const { sendServerError } = require("../utils/safeError");
 
 const getNotifications = async (req, res) => {
   try {
@@ -7,14 +8,13 @@ const getNotifications = async (req, res) => {
       userId: req.user._id,
       read: false,
     }).sort({ createdAt: -1 });
-    return res.status(200).send(notifications);
+    return res.status(200).json(notifications);
   } catch (err) {
     logger.error("Failed to fetch notifications", { message: err.message });
-    return res.status(500).send({
-      success: false,
-      error: err.message,
-      message: "An error occured while fetching the notifications",
-    });
+    return sendServerError(
+      res,
+      "An error occurred while fetching the notifications"
+    );
   }
 };
 
@@ -22,7 +22,12 @@ const markNotificationRead = async (req, res) => {
   try {
     const { notificationId } = req.params;
 
-    const notification = await Notification.findById(notificationId);
+    // Only the recipient can mark their own notification as read
+    const notification = await Notification.findOneAndUpdate(
+      { _id: notificationId, userId: req.user._id },
+      { read: true },
+      { new: true }
+    );
 
     if (!notification) {
       return res.status(404).json({
@@ -31,20 +36,18 @@ const markNotificationRead = async (req, res) => {
       });
     }
 
-    notification.read = true;
-    await notification.save();
-
     return res.status(200).json({
       success: true,
       message: "Notification marked as read",
     });
   } catch (error) {
-    logger.error("Failed to mark notification as read", { message: error.message });
-    return res.status(500).json({
-      success: false,
-      error: error.message,
-      message: "An error occurred while marking the notification as read",
+    logger.error("Failed to mark notification as read", {
+      message: error.message,
     });
+    return sendServerError(
+      res,
+      "An error occurred while marking the notification as read"
+    );
   }
 };
 

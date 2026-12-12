@@ -19,12 +19,11 @@ import { useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { useAppDispatch } from "../../redux/hooks";
 import { addSurvey } from "../../redux/slices/surveySlice";
-import { socket } from "../../configs/SocketProvider";
-
 const initialState = {
   title: "",
   description: "",
-  choices: [{ text: "" }],
+  // Server requires at least two choices
+  choices: [{ text: "" }, { text: "" }],
 };
 
 export default function CreateSurvey() {
@@ -58,17 +57,14 @@ export default function CreateSurvey() {
       .then((res) => {
         disptach(addSurvey(res?.data?.survey));
         toast.success("Survey created successfully.");
-        res?.data?.notifications.forEach((notification: any) => {
-          socket.emit("send-notification", notification);
-        });
+        reset(initialState);
+        onClose();
       })
       .catch((err) => {
-        console.error(err);
-        toast.error(err.response.data.message);
+        toast.error(
+          err?.response?.data?.message || "Failed to create survey"
+        );
       });
-    reset(initialState);
-    fields.forEach((_, index) => remove(index));
-    onClose();
   };
 
   return (

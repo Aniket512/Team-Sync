@@ -13,12 +13,17 @@ const {
   createProjectSchema,
   patchProjectSchema,
 } = require("../validations");
+
 const projectRouter = express.Router();
 
 projectRouter.get("/", getProjects);
 projectRouter.post("/", validateRequest(createProjectSchema), createProject);
 projectRouter.get("/:id", getProjectDetails);
-projectRouter.patch("/:id", validateRequest(patchProjectSchema), patchProject);
+projectRouter.patch(
+  "/:id",
+  validateRequest(patchProjectSchema),
+  patchProject
+);
 projectRouter.get("/:id/tasks", getProjectTasks);
 projectRouter.get("/:id/surveys", getProjectSurveys);
 projectRouter.get("/:id/excalidraws", getProjectExcalidraws);

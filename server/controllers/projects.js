@@ -4,6 +4,13 @@ const Project = require("../models/Project");
 const Survey = require("../models/Survey");
 const Task = require("../models/Task");
 const logger = require("../utils/logger");
+const {
+  assertProjectMember,
+  respondError,
+} = require("../utils/projectAccess");
+
+// Never populate password hashes onto project members / assignees
+const USER_SAFE_FIELDS = "name email image";
 
 const getProjects = async (req, res) => {
   try {
@@ -12,149 +19,106 @@ const getProjects = async (req, res) => {
     }).select("name description isActive");
     return res.status(200).json(projects);
   } catch (err) {
-    logger.error("Failed to fetch projects", { message: err.message });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      error: err.message,
-      message: `An error occured while fetching the projects.`,
-    });
+    return respondError(res, err, "An error occurred while fetching the projects.", logger);
   }
 };
 
 const createProject = async (req, res) => {
   try {
     const { name, description, projectType } = req.body;
-    const newProject = new Project({
+    const savedProject = await Project.create({
       name,
       description,
       projectType,
       createdBy: req.user._id,
-      members: [
-        {
-          user: req.user._id,
-          isAdmin: true,
-        },
-      ],
+      members: [{ user: req.user._id, isAdmin: true }],
     });
-    const savedProject = await newProject.save();
-    res.status(201).json(savedProject);
+    return res.status(201).json(savedProject);
   } catch (err) {
-    logger.error("Failed to create project", { message: err.message });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      message: `An error occured while creating the project. ${err.message}`,
-    });
+    return respondError(res, err, "An error occurred while creating the project.", logger);
   }
 };
 
 const patchProject = async (req, res) => {
   try {
-    const updateData = req.body;
-    const project = await Project.findByIdAndUpdate(req.params.id, updateData, {
-      new: true,
-    });
+    const { name, description, projectType, isActive } = req.body;
+    const project = await assertProjectMember(req.params.id, req.user._id);
 
-    if (!project) {
-      return res.status(404).json({
-        code: "NOT FOUND",
-        message: "Project not found.",
-      });
-    }
+    if (name !== undefined) project.name = name;
+    if (description !== undefined) project.description = description;
+    if (projectType !== undefined) project.projectType = projectType;
+    if (isActive !== undefined) project.isActive = isActive;
 
-    await project.save();
-
-    res.status(200).json(project);
+    const updated = await project.save();
+    return res.status(200).json(updated);
   } catch (err) {
-    logger.error("Failed to update project", { message: err.message });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      message: `An error occured while updating the project. ${err.message}`,
-    });
+    return respondError(res, err, "An error occurred while updating the project.", logger);
   }
 };
 
 const getProjectDetails = async (req, res) => {
   try {
+    await assertProjectMember(req.params.id, req.user._id);
+
     const project = await Project.findById(req.params.id).populate(
-      "members.user"
+      "members.user",
+      USER_SAFE_FIELDS
     );
 
-    if (project === null) {
-      return res.status(404).json({
-        message: "Project not found.",
-      });
-    }
-
-    const invitationsCount = await Invitation.find({
+    const invitationsCount = await Invitation.countDocuments({
       projectId: req.params.id,
       status: "pending",
-    }).countDocuments();
+    });
 
-    const response = {
+    return res.status(200).json({
       ...project.toObject(),
       pendingInvites: invitationsCount,
-    };
-    res.status(200).json(response);
-  } catch (err) {
-    return res.status(500).send({
-      success: false,
-      error: err.message,
-      message: "An error occured while fetching the project details.",
     });
+  } catch (err) {
+    return respondError(
+      res,
+      err,
+      "An error occurred while fetching the project details.",
+      logger
+    );
   }
 };
 
 const getProjectTasks = async (req, res) => {
   try {
-    const tasks = await Task.find({
-      projectId: req.params.id,
-    });
-
-    res.status(200).json(tasks);
+    await assertProjectMember(req.params.id, req.user._id);
+    const tasks = await Task.find({ projectId: req.params.id }).populate(
+      "assignees",
+      USER_SAFE_FIELDS
+    );
+    return res.status(200).json(tasks);
   } catch (err) {
-    logger.error("Failed to fetch project tasks", { message: err.message });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      message: `An error occured while fetching the tasks. ${err.message}`,
-    });
+    return respondError(res, err, "An error occurred while fetching the tasks.", logger);
   }
 };
 
 const getProjectSurveys = async (req, res) => {
   try {
-    const projectId = req.params.id;
-    const project = await Project.findById(projectId);
-
-    if (!project) {
-      return res.status(404).json({ message: "Project not found" });
-    }
-
-    const surveys = await Survey.find({
-      projectId: project._id,
-    });
-
+    await assertProjectMember(req.params.id, req.user._id);
+    const surveys = await Survey.find({ projectId: req.params.id });
     return res.status(200).json(surveys);
   } catch (err) {
-    logger.error("Failed to fetch project surveys", { message: err.message });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      error: err.message,
-      message: `An error occured while fetching the surveys.`,
-    });
+    return respondError(res, err, "An error occurred while fetching the surveys.", logger);
   }
 };
 
 const getProjectExcalidraws = async (req, res) => {
   try {
+    await assertProjectMember(req.params.id, req.user._id);
     const excalidraw = await Excalidraw.findOne({ projectId: req.params.id });
     return res.status(200).json(excalidraw);
   } catch (err) {
-    logger.error("Failed to fetch project excalidraws", { message: err.message });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      error: err.message,
-      message: `An error occured while fetching the whiteboard.`,
-    });
+    return respondError(
+      res,
+      err,
+      "An error occurred while fetching the whiteboard.",
+      logger
+    );
   }
 };
 

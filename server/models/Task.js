@@ -22,10 +22,6 @@ const taskSchema = new mongoose.Schema(
       enum: ["backlog", "todo", "in_progress", "in_review", "done"],
       default: "backlog",
     },
-    // labels: [{
-    //   type: mongoose.Schema.Types.ObjectId,
-    //   ref: "Label"
-    // }],
     assignees: [
       {
         type: mongoose.Schema.Types.ObjectId,

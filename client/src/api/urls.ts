@@ -1,10 +1,11 @@
-import { getAccessToken } from '../configs/auth';
+import { getAccessToken } from "../configs/auth";
 
+// CRA only embeds REACT_APP_* vars — keep fallbacks for local defaults
 export const BASE_URL =
-  process.env.BASE_URL || "https://team-sync-lyce.onrender.com";
+  process.env.REACT_APP_BASE_URL || "http://localhost:4000";
 
 export const API_URL =
-  process.env.API_URL || `${BASE_URL}/api`;
+  process.env.REACT_APP_API_URL || `${BASE_URL}/api`;
 
 export function loginUrl() {
   return `${BASE_URL}/auth/login`;
@@ -86,8 +87,7 @@ export function getHeaders() {
   const token = getAccessToken();
 
   return {
-    'Content-Type': 'application/json',
+    "Content-Type": "application/json",
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 }
-

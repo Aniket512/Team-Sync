@@ -1,34 +1,29 @@
 const Joi = require("joi");
 
+const objectId = Joi.string().pattern(/^[0-9a-fA-F]{24}$/);
+
+// Aligned with models/Survey.js (title + choices)
 const createSurveySchema = Joi.object({
-  name: Joi.string().required().max(100),
+  title: Joi.string().required().max(100),
   description: Joi.string().allow("").max(1000),
-  questions: Joi.array()
+  projectId: objectId.required(),
+  choices: Joi.array()
     .items(
       Joi.object({
-        question: Joi.string().required().max(500),
-        type: Joi.string().valid("text", "radio", "checkbox", "rating"),
-        options: Joi.array().items(Joi.string().max(100)),
-      })
+        text: Joi.string().trim().min(1).required().max(200),
+      }).unknown(false)
     )
+    .min(2)
     .required(),
-  projectId: Joi.string().required().pattern(/^[0-9a-fA-F]{24}$/),
 }).unknown(false);
 
+// Closing a survey is a dedicated action; body may be empty
 const patchSurveySchema = Joi.object({
-  name: Joi.string().max(100),
-  description: Joi.string().allow("").max(1000),
-  questions: Joi.array().items(
-    Joi.object({
-      question: Joi.string().required().max(500),
-      type: Joi.string().valid("text", "radio", "checkbox", "rating"),
-      options: Joi.array().items(Joi.string().max(100)),
-    })
-  ),
+  open: Joi.boolean().valid(false),
 }).unknown(false);
 
 const submitSurveyAnswerSchema = Joi.object({
-  choiceId: Joi.string().required(),
+  choiceId: objectId.required(),
 }).unknown(false);
 
 module.exports = {

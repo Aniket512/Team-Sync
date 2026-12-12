@@ -5,12 +5,24 @@ const {
   handleInvitation,
 } = require("../controllers/invitations");
 const { validateRequest } = require("../middlewares/validateRequest");
-const { createInvitationSchema } = require("../validations");
+const {
+  createInvitationSchema,
+  handleInvitationSchema,
+} = require("../validations");
+
 const invitationRouter = express.Router();
 
 invitationRouter.get("/", getInvitations);
-invitationRouter.post("/", validateRequest(createInvitationSchema), sendInvitation);
-invitationRouter.patch("/:id", handleInvitation);
+invitationRouter.post(
+  "/",
+  validateRequest(createInvitationSchema),
+  sendInvitation
+);
+invitationRouter.patch(
+  "/:id",
+  validateRequest(handleInvitationSchema),
+  handleInvitation
+);
 
 module.exports = {
   invitationRouter,

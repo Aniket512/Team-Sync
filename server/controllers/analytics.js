@@ -3,19 +3,21 @@ const Message = require("../models/Message");
 const Survey = require("../models/Survey");
 const SurveyAnswer = require("../models/SurveyAnswer");
 const logger = require("../utils/logger");
+const {
+  assertProjectMember,
+  respondError,
+} = require("../utils/projectAccess");
 
 const getProjectAnalytics = async (req, res) => {
   try {
-    const { projectId } = req.params;
+    const project = await assertProjectMember(
+      req.params.projectId,
+      req.user._id
+    );
+    const projectId = project._id;
 
-    if (!projectId) {
-      return res.status(400).json({ message: "Project ID is required" });
-    }
+    const tasks = await Task.find({ projectId }).select("status").lean();
 
-    // Fetch all tasks for the project
-    const tasks = await Task.find({ projectId }).lean();
-
-    // Task analytics
     const tasksByStatus = {};
     let completedTasks = 0;
 
@@ -25,34 +27,35 @@ const getProjectAnalytics = async (req, res) => {
       if (status === "done") completedTasks++;
     });
 
-    // Fetch all messages for the project
-    const messages = await Message.find({ projectId }).lean();
+    // Aggregate by day instead of loading every message document
+    const messageDayAgg = await Message.aggregate([
+      { $match: { projectId } },
+      {
+        $group: {
+          _id: {
+            $dateToString: { format: "%Y-%m-%d", date: "$createdAt" },
+          },
+          count: { $sum: 1 },
+        },
+      },
+    ]);
 
-    // Message analytics
     const messagesByDay = {};
-    messages.forEach((msg) => {
-      if (msg.createdAt) {
-        const day = new Date(msg.createdAt).toISOString().split("T")[0];
-        messagesByDay[day] = (messagesByDay[day] || 0) + 1;
-      }
-    });
+    let totalMessages = 0;
+    for (const row of messageDayAgg) {
+      messagesByDay[row._id] = row.count;
+      totalMessages += row.count;
+    }
 
-    // Find most active chat day
-    const mostActiveDay = Object.entries(messagesByDay).sort(
-      ([, a], [, b]) => b - a
-    )[0]?.[0] || null;
+    const mostActiveDay =
+      Object.entries(messagesByDay).sort(([, a], [, b]) => b - a)[0]?.[0] ||
+      null;
 
-    // Survey stats — open/closed, per-survey response counts + choice breakdown
     const surveys = await Survey.find({ projectId }).lean();
     const totalSurveys = surveys.length;
     const openSurveys = surveys.filter((s) => s.open).length;
     const closedSurveys = totalSurveys - openSurveys;
-
-    const project = await require("../models/Project")
-      .findById(projectId)
-      .select("members")
-      .lean();
-    const totalMembers = project?.members?.length || 1;
+    const totalMembers = project.members?.length || 1;
 
     let totalSurveyAnswers = 0;
     const surveyBreakdown = [];
@@ -61,12 +64,10 @@ const getProjectAnalytics = async (req, res) => {
       const answers = await SurveyAnswer.find({ surveyId: survey._id }).lean();
       totalSurveyAnswers += answers.length;
 
-      // Unique respondents (one vote per user is typical)
       const uniqueRespondents = new Set(
         answers.map((a) => String(a.userId))
       ).size;
 
-      // Votes per choice
       const choiceCounts = {};
       for (const choice of survey.choices || []) {
         choiceCounts[String(choice._id)] = {
@@ -82,7 +83,6 @@ const getProjectAnalytics = async (req, res) => {
         choiceCounts[key].count += 1;
       }
 
-      const choices = Object.values(choiceCounts);
       const participation =
         totalMembers > 0
           ? Math.min(Math.round((uniqueRespondents / totalMembers) * 100), 100)
@@ -95,17 +95,15 @@ const getProjectAnalytics = async (req, res) => {
         responseCount: answers.length,
         uniqueRespondents,
         participation,
-        choices,
+        choices: Object.values(choiceCounts),
         createdAt: survey.createdAt,
       });
     }
 
-    // Newest surveys first for the overview list
     surveyBreakdown.sort(
       (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
     );
 
-    // Overall reach: all answers / (surveys × members)
     const surveyParticipationRate =
       totalSurveys > 0
         ? Math.min(
@@ -133,10 +131,9 @@ const getProjectAnalytics = async (req, res) => {
       openTasks,
       completionRate,
       tasksByStatus,
-      totalMessages: messages.length,
+      totalMessages,
       messagesByDay,
       mostActiveDay,
-      // Survey overview
       totalSurveys,
       openSurveys,
       closedSurveys,
@@ -147,14 +144,12 @@ const getProjectAnalytics = async (req, res) => {
       totalMembers,
     });
   } catch (err) {
-    logger.error("Failed to fetch project analytics", {
-      message: err.message,
-    });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      error: err.message,
-      message: "An error occurred while fetching project analytics.",
-    });
+    return respondError(
+      res,
+      err,
+      "An error occurred while fetching project analytics.",
+      logger
+    );
   }
 };
 

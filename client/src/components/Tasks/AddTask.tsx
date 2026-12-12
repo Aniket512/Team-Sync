@@ -15,15 +15,19 @@ import { addTask } from "../../api/urls";
 import apiClient from "../../api/apiClient";
 import { useParams } from "react-router-dom";
 import { addNewTask } from "../../redux/slices/taskSlice";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 
 export default function AddTask() {
   const { isOpen, onOpen, onOpenChange, onClose } = useDisclosure();
   const [taskName, setTaskName] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const dispatch = useAppDispatch();
   const { projectId } = useParams();
 
   const handleCreate = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
     const body = {
       name: taskName,
       projectId,
@@ -32,13 +36,13 @@ export default function AddTask() {
       .post(addTask(), body)
       .then((res) => {
         dispatch(addNewTask(res?.data));
+        setTaskName("");
+        onClose();
       })
       .catch((err) => {
-        console.error(err);
-        toast.error(err.response.data.message);
-      });
-    setTaskName("");
-    onClose();
+        toast.error(getErrorMessage(err, "Failed to create task"));
+      })
+      .finally(() => setSubmitting(false));
   };
 
   return (
@@ -54,7 +58,7 @@ export default function AddTask() {
                 Create New Task
               </ModalHeader>
               <ModalBody>
-                <form onSubmit={handleCreate} id="project-form">
+                <form onSubmit={handleCreate} id="task-form">
                   <Input
                     autoFocus
                     label="Title"
@@ -71,7 +75,12 @@ export default function AddTask() {
                 <MyButton color="danger" variant="flat" onPress={onClose}>
                   Close
                 </MyButton>
-                <MyButton type="submit" form="project-form" color="slate">
+                <MyButton
+                  type="submit"
+                  form="task-form"
+                  color="slate"
+                  isDisabled={submitting}
+                >
                   Create
                 </MyButton>
               </ModalFooter>

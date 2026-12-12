@@ -13,13 +13,22 @@ const {
   patchSurveySchema,
   submitSurveyAnswerSchema,
 } = require("../validations");
+
 const surveyRouter = express.Router();
 
 surveyRouter.post("/", validateRequest(createSurveySchema), createSurvey);
 surveyRouter.get("/:surveyId", getSurvey);
-surveyRouter.patch("/:surveyId", validateRequest(patchSurveySchema), patchSurvey);
+surveyRouter.patch(
+  "/:surveyId",
+  validateRequest(patchSurveySchema),
+  patchSurvey
+);
 surveyRouter.get("/:surveyId/survey-answers", fetchSurveyAnswers);
-surveyRouter.post("/:surveyId/survey-answers", validateRequest(submitSurveyAnswerSchema), submitSurveyAnswer);
+surveyRouter.post(
+  "/:surveyId/survey-answers",
+  validateRequest(submitSurveyAnswerSchema),
+  submitSurveyAnswer
+);
 surveyRouter.delete("/:surveyId", deleteSurvey);
 
 module.exports = {

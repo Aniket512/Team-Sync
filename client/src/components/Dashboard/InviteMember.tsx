@@ -9,37 +9,37 @@ import {
   Input,
 } from "@nextui-org/react";
 import { MyButton } from "../ui/MyButton";
-import axios from "axios";
 import { useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { getHeaders, getInvitations } from "../../api/urls";
-import { socket } from "../../configs/SocketProvider";
+import { getInvitations } from "../../api/urls";
+import apiClient from "../../api/apiClient";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 
 export default function InviteMember() {
   const { isOpen, onOpen, onOpenChange, onClose } = useDisclosure();
   const [email, setEmail] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const { projectId } = useParams();
 
   const handleCreate = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
     const body = {
       projectId,
       email,
     };
-    axios
-      .post(getInvitations(), body, {
-        headers: getHeaders(),
-      })
-      .then((res) => {
+    apiClient
+      .post(getInvitations(), body)
+      .then(() => {
         toast.success("Invitation sent successfully");
-        socket.emit("send-notification", res?.data?.notification);
+        setEmail("");
+        onClose();
       })
       .catch((err) => {
-        console.error(err);
-        toast.error(err.response.data.message);
-      });
-    onClose();
-    setEmail("");
+        toast.error(getErrorMessage(err, "Failed to send invitation"));
+      })
+      .finally(() => setSubmitting(false));
   };
 
   return (
@@ -53,10 +53,11 @@ export default function InviteMember() {
             Invite Team Member
           </ModalHeader>
           <ModalBody>
-            <form onSubmit={handleCreate} id="project-form">
+            <form onSubmit={handleCreate} id="invite-form">
               <Input
                 autoFocus
                 label="Email"
+                type="email"
                 variant="bordered"
                 labelPlacement="outside"
                 isRequired
@@ -66,7 +67,12 @@ export default function InviteMember() {
             </form>
           </ModalBody>
           <ModalFooter>
-            <MyButton type="submit" form="project-form" color="slate">
+            <MyButton
+              type="submit"
+              form="invite-form"
+              color="slate"
+              isDisabled={submitting}
+            >
               Invite
             </MyButton>
           </ModalFooter>

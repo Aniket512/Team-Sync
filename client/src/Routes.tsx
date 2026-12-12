@@ -13,6 +13,7 @@ import { DetailedSurvey } from "./pages/DetailedSurvey";
 import { DetailedTask } from "./pages/DetailedTask";
 import Collab from "./pages/Collab";
 import Chat from "./pages/Chat";
+import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 
 export const router = createBrowserRouter([
   {
@@ -25,19 +26,32 @@ export const router = createBrowserRouter([
   },
   {
     path: "projects",
-    element: <Projects />,
+    element: (
+      <ProtectedRoute>
+        <Projects />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "invitations",
-    element: <Invitations />,
+    element: (
+      <ProtectedRoute>
+        <Invitations />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "projects/:projectId",
-    element: <DashboardLayout />,
+    element: (
+      <ProtectedRoute>
+        <DashboardLayout />
+      </ProtectedRoute>
+    ),
     children: [
       {
         path: "",
-        element: <Navigate to="/dashboard" replace />,
+        // Relative path — lands on /projects/:projectId/dashboard
+        element: <Navigate to="dashboard" replace />,
       },
       {
         path: "dashboard",

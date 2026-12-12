@@ -1,55 +1,50 @@
 const Notification = require("../models/Notification");
 const Task = require("../models/Task");
 const logger = require("../utils/logger");
+const {
+  assertProjectMember,
+  assertTaskAccess,
+  respondError,
+} = require("../utils/projectAccess");
+const { emitNotificationToUser } = require("../socket.service");
+
+const USER_SAFE_FIELDS = "name email image";
 
 const createTask = async (req, res) => {
   try {
     const { name, description, deadline, projectId } = req.body;
+    await assertProjectMember(projectId, req.user._id);
 
-    if (!projectId) {
-      return res.status(403).json({
-        message: "Project id is required.",
-      });
-    }
-
-    const newTask = new Task({
+    const task = await Task.create({
       name,
       description,
       deadline,
       projectId,
       createdBy: req.user._id,
     });
-    const task = await newTask.save();
-    res.status(201).json(task);
+    return res.status(201).json(task);
   } catch (err) {
-    logger.error("Failed to create task", { message: err.message });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      message: `An error occured while creating the task. ${err.message}`,
-    });
+    return respondError(res, err, "An error occurred while creating the task.", logger);
   }
 };
 
 const patchTask = async (req, res) => {
   try {
     const { description, status, deadline, assignees } = req.body;
+    const { task } = await assertTaskAccess(req.params.id, req.user._id);
 
-    const task = await Task.findById(req.params.id);
-
-    if (!task) {
-      return res.status(404).json({ message: "Task not found" });
-    }
-
-    if (description) task.description = description;
-    if (status) task.status = status;
-    if (deadline) task.deadline = deadline;
-    if (assignees) task.assignees = assignees;
+    if (description !== undefined) task.description = description;
+    if (status !== undefined) task.status = status;
+    if (deadline !== undefined) task.deadline = deadline;
+    if (assignees !== undefined) task.assignees = assignees;
 
     const updatedTask = await task.save();
 
-    let newNotification = {};
-    if (assignees) {
+    let newNotification = null;
+    if (Array.isArray(assignees)) {
       for (const userId of assignees) {
+        if (String(userId) === String(req.user._id)) continue;
+
         const existingNotification = await Notification.findOne({
           projectId: task.projectId,
           userId,
@@ -59,60 +54,45 @@ const patchTask = async (req, res) => {
         });
 
         if (!existingNotification) {
-          const notification = new Notification({
+          const notification = await Notification.create({
             projectId: task.projectId,
             userId,
             contentId: task._id,
             title: `You have been assigned a new task "${task.name}"`,
             type: "task_assignment",
           });
-          await notification.save();
           newNotification = notification;
+          await emitNotificationToUser(notification);
         }
       }
     }
-    await updatedTask.populate("assignees comments.user");
-    return res.status(200).json({ task: updatedTask, notification: newNotification });
+
+    await updatedTask.populate([
+      { path: "assignees", select: USER_SAFE_FIELDS },
+      { path: "comments.user", select: USER_SAFE_FIELDS },
+    ]);
+    return res
+      .status(200)
+      .json({ task: updatedTask, notification: newNotification });
   } catch (err) {
-    logger.error("Failed to update task", { message: err.message });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      error: err.message,
-      message: `An error occured while updating the task.`,
-    });
+    return respondError(res, err, "An error occurred while updating the task.", logger);
   }
 };
 
 const deleteTask = async (req, res) => {
   try {
-    const task = await Task.findById(req.params.id);
-    if (!task) {
-      return res.status(202).json({
-        data: null,
-      });
-    }
-
-    await task.remove();
-    res.status(202).json({
-      data: null,
-    });
+    const { task } = await assertTaskAccess(req.params.id, req.user._id);
+    await task.deleteOne();
+    return res.status(200).json({ data: null, message: "Task deleted" });
   } catch (err) {
-    logger.error("Failed to delete task", { message: err.message });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      message: `An error occured while deleting the task. ${err.message}`,
-    });
+    return respondError(res, err, "An error occurred while deleting the task.", logger);
   }
 };
 
 const addTaskComment = async (req, res) => {
   try {
     const { comment } = req.body;
-
-    const task = await Task.findById(req.params.id);
-    if (!task) {
-      return res.status(404).json({ message: "Task not found" });
-    }
+    const { task } = await assertTaskAccess(req.params.id, req.user._id);
 
     task.comments.push({
       text: comment,
@@ -120,36 +100,26 @@ const addTaskComment = async (req, res) => {
     });
 
     const updatedTask = await task.save();
-    await updatedTask.populate("comments.user");
+    await updatedTask.populate({
+      path: "comments.user",
+      select: USER_SAFE_FIELDS,
+    });
     return res.status(200).json({ task: updatedTask });
   } catch (err) {
-    logger.error("Failed to add task comment", { message: err.message });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      message: `An error occured while adding the comment. ${err.message}`,
-    });
+    return respondError(res, err, "An error occurred while adding the comment.", logger);
   }
 };
 
 const getTask = async (req, res) => {
   try {
-    const task = await Task.findById(req.params.id).populate(
-      "comments.user assignees"
-    );
-
-    if (task === null) {
-      return res.status(404).json({
-        message: "Task not found.",
-      });
-    }
-
-    res.status(200).json(task);
+    const { task } = await assertTaskAccess(req.params.id, req.user._id);
+    await task.populate([
+      { path: "comments.user", select: USER_SAFE_FIELDS },
+      { path: "assignees", select: USER_SAFE_FIELDS },
+    ]);
+    return res.status(200).json(task);
   } catch (err) {
-    logger.error("Failed to fetch task", { message: err.message });
-    return res.status(500).json({
-      error: err.message,
-      message: `An error occured while adding the comment.`,
-    });
+    return respondError(res, err, "An error occurred while fetching the task.", logger);
   }
 };
 

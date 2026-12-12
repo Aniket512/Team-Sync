@@ -36,7 +36,8 @@ export const TaskFields = ({ task }: { task: TaskDetailsProps }) => {
 
   useEffect(() => {
     setValue("status", task?.status);
-    setValue("deadline", moment(task.deadline).format("yyyy-MM-DD"));
+    // Moment uses YYYY for year — yyyy is wrong and makes the field look dirty
+    setValue("deadline", moment(task.deadline).format("YYYY-MM-DD"));
     setValue(
       "assignees",
       task?.assignees?.map((ass) => ass._id)
@@ -49,8 +50,6 @@ export const TaskFields = ({ task }: { task: TaskDetailsProps }) => {
 
   const onSubmit: SubmitHandler<TaskCardProps> = (data) => {
     const body: any = {};
-    if (data.status !== task.status) body.status = data.status;
-
     if (data.status !== task.status) body.status = data.status;
 
     if (

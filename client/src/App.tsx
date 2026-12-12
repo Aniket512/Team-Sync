@@ -8,8 +8,9 @@ import { Provider } from "react-redux";
 import { router } from "./Routes";
 import { store } from "./redux/store";
 import "./api/apiClient";
+import "./configs/SocketProvider";
 
-const googleClientId = process.env.REACT_APP_GOOGLE_CLIENT_ID!;
+const googleClientId = process.env.REACT_APP_GOOGLE_CLIENT_ID || "";
 
 function App() {
   return (

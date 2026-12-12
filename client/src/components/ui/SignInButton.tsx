@@ -1,5 +1,6 @@
 import { GoogleLogin } from "@react-oauth/google";
 import { Card, CardBody, CardHeader } from "@nextui-org/react";
+import { toast } from "react-toastify";
 
 type SignInProps = {
   handleSuccess: (response: any) => void;
@@ -16,7 +17,7 @@ const SignInButton = ({ handleSuccess }: SignInProps) => {
           <GoogleLogin
             onSuccess={handleSuccess}
             onError={() => {
-              console.log("Login Failed");
+              toast.error("Google login failed. Please try again.");
             }}
           />
         </CardBody>

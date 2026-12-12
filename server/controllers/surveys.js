@@ -1,150 +1,139 @@
 const Notification = require("../models/Notification");
-const Project = require("../models/Project");
 const Survey = require("../models/Survey");
 const SurveyAnswer = require("../models/SurveyAnswer");
 const logger = require("../utils/logger");
+const {
+  assertProjectMember,
+  assertSurveyAccess,
+  isAdmin,
+  respondError,
+} = require("../utils/projectAccess");
+const { emitNotificationToUser } = require("../socket.service");
 
 const getSurvey = async (req, res) => {
   try {
-    const survey = await Survey.findById(req.params.surveyId);
-    if (!survey) {
-      return res.status(404).json({ message: "Survey not found" });
-    }
+    const { survey } = await assertSurveyAccess(
+      req.params.surveyId,
+      req.user._id
+    );
     return res.status(200).json(survey);
   } catch (err) {
-    logger.error("Failed to fetch survey", { message: err.message });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      error: err.message,
-      message: `An error occured while fetching the survey.`,
-    });
+    return respondError(res, err, "An error occurred while fetching the survey.", logger);
   }
 };
 
 const createSurvey = async (req, res) => {
   try {
     const { title, description, projectId, choices } = req.body;
+    const project = await assertProjectMember(projectId, req.user._id);
 
-    const project = await Project.findById(projectId);
-    if (!project) {
-      return res.status(404).json({
-        code: "NOT_FOUND",
-        error: "Project not found",
-        message: "The specified project does not exist.",
-      });
-    }
-
-    const newSurvey = new Survey({
+    const savedSurvey = await Survey.create({
       title,
       description,
       projectId,
       createdBy: req.user._id,
       choices,
     });
-    const savedSurvey = await newSurvey.save();
-
-    const projectMembers = project.members.filter(
-      (member) => member.user.toString() !== req.user._id.toString()
-    );
-
-    const notifications = projectMembers.map((member) => {
-      return new Notification({
-        userId: member.user,
-        title: `A new survey "${title}" has been created in the project "${project.name}"`,
-        contentId: savedSurvey._id,
-        type: "survey",
-        projectId,
-      });
-    });
-
-    await Notification.insertMany(notifications);
-
-    return res
-      .status(201)
-      .json({ survey: savedSurvey, notifications: notifications });
-  } catch (err) {
-    logger.error("Failed to create survey", { message: err.message });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      error: err.message,
-      message: `An error occured while creating the survey.`,
-    });
-  }
-};
-
-const patchSurvey = async (req, res) => {
-  try {
-    const survey = await Survey.findById(req.params.surveyId);
-
-    if (!survey) {
-      return res.status(404).json({ message: "Survey not found" });
-    }
-
-    survey.open = false;
-    const updatedSurvey = await survey.save();
-
-    const projectId = survey.projectId;
-    const project = await Project.findById(projectId);
-
-    if (!project) {
-      return res.status(404).json({ message: "Project not found" });
-    }
 
     const projectMembers = project.members.filter(
       (member) => String(member.user) !== String(req.user._id)
     );
 
-    const notifications = projectMembers.map((member) => {
-      return new Notification({
+    const notifications = await Notification.insertMany(
+      projectMembers.map((member) => ({
+        userId: member.user,
+        title: `A new survey "${title}" has been created in the project "${project.name}"`,
+        contentId: savedSurvey._id,
+        type: "survey",
+        projectId,
+      }))
+    );
+
+    for (const notification of notifications) {
+      await emitNotificationToUser(notification);
+    }
+
+    return res.status(201).json({ survey: savedSurvey, notifications });
+  } catch (err) {
+    return respondError(res, err, "An error occurred while creating the survey.", logger);
+  }
+};
+
+const patchSurvey = async (req, res) => {
+  try {
+    const { survey, project } = await assertSurveyAccess(
+      req.params.surveyId,
+      req.user._id
+    );
+
+    // Only creator or admin may close
+    const isCreator = String(survey.createdBy) === String(req.user._id);
+    if (!isCreator && !isAdmin(project, req.user._id)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    survey.open = false;
+    const updatedSurvey = await survey.save();
+
+    const projectMembers = project.members.filter(
+      (member) => String(member.user) !== String(req.user._id)
+    );
+
+    const notifications = await Notification.insertMany(
+      projectMembers.map((member) => ({
         userId: member.user,
         type: "survey",
         contentId: survey._id,
         title: `Survey "${survey.title}" has just been closed. See the results`,
-        projectId,
-      });
-    });
+        projectId: project._id,
+      }))
+    );
 
-    await Notification.insertMany(notifications);
+    for (const notification of notifications) {
+      await emitNotificationToUser(notification);
+    }
 
-    return res
-      .status(200)
-      .json({ survey: updatedSurvey, notifications: notifications });
+    return res.status(200).json({ survey: updatedSurvey, notifications });
   } catch (err) {
-    logger.error("Failed to close survey", { message: err.message });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      error: err.message,
-      message: `An error occured while closing the survey.`,
-    });
+    return respondError(res, err, "An error occurred while closing the survey.", logger);
   }
 };
 
 const fetchSurveyAnswers = async (req, res) => {
   try {
-    const answers = await SurveyAnswer.find({
-      surveyId: req.params.surveyId,
-    });
-    res.status(200).json(answers);
+    const { survey } = await assertSurveyAccess(
+      req.params.surveyId,
+      req.user._id
+    );
+    const answers = await SurveyAnswer.find({ surveyId: survey._id });
+    return res.status(200).json(answers);
   } catch (err) {
-    logger.error("Failed to fetch survey answers", { message: err.message });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      error: err.message,
-      message: `An error occured while fetching the answers.`,
-    });
+    return respondError(res, err, "An error occurred while fetching the answers.", logger);
   }
 };
 
 const submitSurveyAnswer = async (req, res) => {
   try {
     const { choiceId } = req.body;
-    const survey = await Survey.findById(req.params.surveyId);
-    if (!survey) {
-      return res.status(404).json({ error: "Survey not found" });
+    const { survey } = await assertSurveyAccess(
+      req.params.surveyId,
+      req.user._id
+    );
+
+    // Closed surveys cannot accept new answers
+    if (!survey.open) {
+      return res.status(400).json({ message: "Survey is closed" });
+    }
+
+    const validChoice = survey.choices.some(
+      (c) => String(c._id) === String(choiceId)
+    );
+    if (!validChoice) {
+      return res.status(400).json({ message: "Invalid choice selected" });
     }
 
     let answer = await SurveyAnswer.findOne({
-      surveyId: req.params.surveyId,
+      surveyId: survey._id,
       userId: req.user._id,
     });
 
@@ -152,51 +141,35 @@ const submitSurveyAnswer = async (req, res) => {
       answer.choiceId = choiceId;
     } else {
       answer = new SurveyAnswer({
-        surveyId: req.params.surveyId,
+        surveyId: survey._id,
         userId: req.user._id,
         choiceId,
       });
     }
 
-    const validChoice = survey.choices.some((c) => c.id === choiceId);
-
-    if (!validChoice) {
-      return res.status(400).json({ error: "Invalid choice selected" });
-    }
-
     await answer.save();
-    res.status(201).json(answer);
+    return res.status(201).json(answer);
   } catch (err) {
-    logger.error("Failed to submit survey answer", { message: err.message });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      error: err.message,
-      message: `An error occured while saving the response.`,
-    });
+    return respondError(res, err, "An error occurred while saving the response.", logger);
   }
 };
 
 const deleteSurvey = async (req, res) => {
   try {
-    const survey = await Survey.findById(req.params.surveyId);
+    const { survey, project } = await assertSurveyAccess(
+      req.params.surveyId,
+      req.user._id
+    );
 
-    if (!survey) {
-      return res.status(202).json({
-        data: null,
-      });
+    const isCreator = String(survey.createdBy) === String(req.user._id);
+    if (!isCreator && !isAdmin(project, req.user._id)) {
+      return res.status(403).json({ message: "Forbidden" });
     }
 
     await survey.deleteOne();
-    res.status(202).json({
-      data: null,
-    });
+    return res.status(200).json({ data: null, message: "Survey deleted" });
   } catch (err) {
-    logger.error("Failed to delete survey", { message: err.message });
-    return res.status(500).json({
-      code: "INTERNAL SERVER ERROR",
-      error: err.message,
-      message: `An error occured while deleting the survey.`,
-    });
+    return respondError(res, err, "An error occurred while deleting the survey.", logger);
   }
 };
 

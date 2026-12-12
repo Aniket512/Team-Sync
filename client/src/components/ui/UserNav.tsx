@@ -14,6 +14,7 @@ import {
   getUserName,
   setUserLoggedOut,
 } from "../../configs/auth";
+import { disconnectSocket } from "../../configs/SocketProvider";
 
 export function UserNav() {
   const userName = getUserName();
@@ -22,6 +23,7 @@ export function UserNav() {
   const navigate = useNavigate();
 
   const handleLogout = () => {
+    disconnectSocket();
     setUserLoggedOut();
     navigate("/");
   };
