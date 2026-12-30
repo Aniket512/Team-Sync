@@ -1,19 +1,30 @@
-import React from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, createBrowserRouter } from "react-router-dom";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
-import Projects from "./pages/Projects";
 import { DashboardLayout } from "./pages/DashboardLayout";
-import Invitations from "./pages/Invitations";
-import Dashboard from "./components/Dashboard/Dashboard";
-import Tasks from "./pages/Tasks";
-import Settings from "./pages/Settings";
-import Survey from "./pages/Survey";
-import { DetailedSurvey } from "./pages/DetailedSurvey";
-import { DetailedTask } from "./pages/DetailedTask";
-import Collab from "./pages/Collab";
-import Chat from "./pages/Chat";
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
+import { PageLoader } from "./components/ui/PageLoader";
+
+// Split heavy / less-visited screens so the first paint stays small.
+const Projects = lazy(() => import("./pages/Projects"));
+const Invitations = lazy(() => import("./pages/Invitations"));
+const Dashboard = lazy(() => import("./components/Dashboard/Dashboard"));
+const Tasks = lazy(() => import("./pages/Tasks"));
+const Settings = lazy(() => import("./pages/Settings"));
+const Survey = lazy(() => import("./pages/Survey"));
+const DetailedSurvey = lazy(() =>
+  import("./pages/DetailedSurvey").then((m) => ({ default: m.DetailedSurvey }))
+);
+const DetailedTask = lazy(() =>
+  import("./pages/DetailedTask").then((m) => ({ default: m.DetailedTask }))
+);
+const Collab = lazy(() => import("./pages/Collab"));
+const Chat = lazy(() => import("./pages/Chat"));
+
+function withSuspense(element: ReactNode) {
+  return <Suspense fallback={<PageLoader />}>{element}</Suspense>;
+}
 
 export const router = createBrowserRouter([
   {
@@ -27,17 +38,13 @@ export const router = createBrowserRouter([
   {
     path: "projects",
     element: (
-      <ProtectedRoute>
-        <Projects />
-      </ProtectedRoute>
+      <ProtectedRoute>{withSuspense(<Projects />)}</ProtectedRoute>
     ),
   },
   {
     path: "invitations",
     element: (
-      <ProtectedRoute>
-        <Invitations />
-      </ProtectedRoute>
+      <ProtectedRoute>{withSuspense(<Invitations />)}</ProtectedRoute>
     ),
   },
   {

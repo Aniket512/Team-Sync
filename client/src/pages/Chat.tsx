@@ -3,7 +3,7 @@ import { socket } from "../configs/SocketProvider";
 
 const Chat = () => {
   return (
-    <div className="flex h-[calc(100vh-4.5rem)] min-h-0">
+    <div className="flex h-full min-h-0">
       <ChatContainer socket={socket} />
     </div>
   );

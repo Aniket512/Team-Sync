@@ -11,6 +11,7 @@ import { ThemeSwitcher } from "../components/ui/ThemeSwitcher";
 import { UserNav } from "../components/ui/UserNav";
 import { Notifications } from "../components/ui/Notifications";
 import { socket } from "../configs/SocketProvider";
+import { getErrorMessage } from "../utils/getErrorMessage";
 
 export default function Invitations() {
   const [invitations, setInvitations] = useState<InvitationSchema[]>([]);
@@ -26,7 +27,7 @@ export default function Invitations() {
       })
       .catch((err) => {
         console.error(err);
-        toast.error(err.response.data.message);
+        toast.error(getErrorMessage(err, "Failed to load invitations"));
       })
       .finally(() => {
         setIsLoading(false);
@@ -51,7 +52,7 @@ export default function Invitations() {
       })
       .catch((err) => {
         console.error(err);
-        toast.error(err.response.data.message);
+        toast.error(getErrorMessage(err, "Failed to update invitation"));
       })
       .finally(() => {
         setIsLoading(false);

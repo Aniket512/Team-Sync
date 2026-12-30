@@ -1,222 +1,108 @@
-import { Button } from "@nextui-org/react";
-import { ArrowLeft, Loader2, Presentation } from "lucide-react";
-
 import {
+  ArrowLeft,
+  CalendarDays,
   LayoutDashboard,
   MessagesSquare,
-  CalendarDays,
-  Vote,
+  Presentation,
   Settings,
   Users,
+  Vote,
+  X,
 } from "lucide-react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useParams } from "react-router-dom";
 import { SidebarProps } from "../../utils/types";
 import { useAppSelector } from "../../redux/hooks";
 
-export default function Sidebar({ open }: SidebarProps) {
-  const project = useAppSelector((state) => state.projects.currentProject);
+// Nav items stay mounted even while project details are still loading.
+const NAV_ITEMS = [
+  { path: "dashboard", label: "Overview", icon: LayoutDashboard },
+  { path: "chat", label: "Chat", icon: MessagesSquare },
+  { path: "collab", label: "Collab", icon: Presentation },
+  { path: "tasks", label: "Tasks", icon: CalendarDays },
+  { path: "surveys", label: "Surveys", icon: Vote },
+  { path: "settings", label: "Settings", icon: Settings },
+] as const;
 
-  const location = useLocation();
+export default function Sidebar({ open, setOpen }: SidebarProps) {
+  const { projectId } = useParams();
+  const currentProject = useAppSelector((state) => state.projects.currentProject);
+  const listedProject = useAppSelector((state) =>
+    state.projects.projects.find((p) => p._id === projectId)
+  );
 
-  const isActive = (path: string) => {
-    return location.pathname.startsWith(path);
-  };
+  // Prefer live project details, then the projects list, then a generic label.
+  const projectName =
+    currentProject && currentProject._id === projectId
+      ? currentProject.name
+      : listedProject?.name || "Project";
+
+  const closeOnMobile = () => setOpen(false);
+
+  const linkClass = ({ isActive }: { isActive: boolean }) =>
+    `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+      isActive
+        ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
+        : "text-default-600 hover:bg-default-100 dark:text-default-400 dark:hover:bg-default-100/10"
+    }`;
 
   return (
-    <div
-      className={`border-r border-border md:w-[275px] lg:w-[320px] bg-white dark:bg-gray-800 shrink-0 fixed md:static md:left-auto z-50 inset-y-0 md:inset-y-auto transition-all duration-100 shadow-lg md:shadow-none
-        ${open ? "left-0" : "-left-56"}`}
-    >
-      <div className="space-y-4 h-full">
-        <div className="px-1 md:px-3 py-2 h-full flex flex-col">
-          <div className="mb-2 p-4 flex items-center border-b border-border h-16">
-            <Users size={24} className="mr-2" />
-            <h2 className="hidden md:block text-lg font-semibold tracking-tight">
-              {project ? (
-                project.name
-              ) : (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              )}
-            </h2>
-          </div>
+    <>
+      {/* Dim the page on small screens when the drawer is open */}
+      {open && (
+        <button
+          type="button"
+          aria-label="Close sidebar"
+          className="fixed inset-0 z-40 bg-black/40 md:hidden"
+          onClick={closeOnMobile}
+        />
+      )}
 
-          {project ? (
-            <div className="space-y-1 grow">
-              <NavLink to={`/projects/${project?._id}/dashboard`}>
-                <div
-                  className={
-                    isActive(`/projects/${project?._id}/dashboard`)
-                      ? "bg-default-200 rounded-lg"
-                      : ""
-                  }
-                >
-                  <Button
-                    variant="ghost"
-                    className="flex w-full justify-start py-4 h-auto border-none"
-                  >
-                    <LayoutDashboard size={24} className="mr-2" />
-                    <div className="hidden md:flex flex-col items-start">
-                      <span className="font-medium">Overview</span>
-                      <span className="text-xs text-default-500 font-medium hidden 2xl:block text-left">
-                        Get an overview of your project.
-                      </span>
-                    </div>
-                  </Button>
-                </div>
-              </NavLink>
-              <NavLink to={`/projects/${project._id}/chat`}>
-                <div
-                  className={
-                    isActive(`/projects/${project?._id}/chat`)
-                      ? "bg-default-200 rounded-lg"
-                      : ""
-                  }
-                >
-                  <Button
-                    variant="ghost"
-                    className="flex w-full justify-start py-4 h-auto border-none"
-                  >
-                    <MessagesSquare size={24} className="mr-2" />
-                    <div className="hidden md:flex flex-col items-start">
-                      <span className="font-medium">Chat</span>
-                      <span className="text-xs text-default-500 font-medium hidden 2xl:block text-left">
-                        Converse with members.
-                      </span>
-                    </div>
-                  </Button>
-                </div>
-              </NavLink>
-              <NavLink to={`/projects/${project._id}/collab`}>
-                <div
-                  className={
-                    isActive(`/projects/${project?._id}/collab`)
-                      ? "bg-default-200 rounded-lg"
-                      : ""
-                  }
-                >
-                  <Button
-                    variant="ghost"
-                    className="flex w-full justify-start py-4 h-auto border-none"
-                  >
-                    <Presentation size={24} className="mr-2" />
-                    <div className="hidden md:flex flex-col items-start">
-                      <span className="font-medium">Collab</span>
-                      <span className="text-xs text-default-500 font-medium hidden 2xl:block text-left">
-                        Collab in real time.
-                      </span>
-                    </div>
-                  </Button>
-                </div>
-              </NavLink>
-              <NavLink to={`/projects/${project._id}/tasks`}>
-                <div
-                  className={
-                    isActive(`/projects/${project?._id}/tasks`)
-                      ? "bg-default-200 rounded-lg"
-                      : ""
-                  }
-                >
-                  <Button
-                    variant="ghost"
-                    className="flex w-full justify-start py-4 h-auto border-none"
-                  >
-                    <CalendarDays size={24} className="mr-2" />
-                    <div className="hidden md:flex flex-col items-start">
-                      <span className="font-medium">Tasks</span>
-                      <span className="text-xs text-default-500 font-medium hidden 2xl:block text-left">
-                        Manage your project tasks.
-                      </span>
-                    </div>
-                  </Button>
-                </div>
-              </NavLink>
-              {/* <NavLink
-                to={`/projects/${project._id}/posts`}
-                className={({ isActive }) =>
-                  isActive ? "bg-accent text-accent-foreground" : ""
-                }
-              >
-                <Button
-                  variant="ghost"
-                  className="flex w-full justify-start py-4 h-auto border-none"
-                >
-                  <ScrollText size={24} className="mr-2" />
-                  <div className="hidden md:flex flex-col items-start">
-                    <span className="font-medium">Posts</span>
-                    <span className="text-xs text-default-500 font-medium hidden 2xl:block text-left">
-                      Post anything to your team members.
-                    </span>
-                  </div>
-                </Button>
-              </NavLink> */}
-              <NavLink to={`/projects/${project._id}/surveys`}>
-                <div
-                  className={
-                    isActive(`/projects/${project?._id}/surveys`)
-                      ? "bg-default-200 rounded-lg"
-                      : ""
-                  }
-                >
-                  <Button
-                    variant="ghost"
-                    className="flex w-full justify-start py-4 h-auto border-none"
-                  >
-                    <Vote size={24} className="mr-2" />
-                    <div className="hidden md:flex flex-col items-start">
-                      <span className="font-medium">Survey</span>
-                      <span className="text-xs text-default-500 font-medium hidden 2xl:block text-left">
-                        Gauge opinions or vote on something.
-                      </span>
-                    </div>
-                  </Button>
-                </div>
-              </NavLink>
-              <NavLink to={`/projects/${project._id}/settings`}>
-                <div
-                  className={
-                    isActive(`/projects/${project?._id}/settings`)
-                      ? "bg-default-200 rounded-lg"
-                      : ""
-                  }
-                >
-                  <Button
-                    variant="ghost"
-                    className="flex w-full justify-start py-4 h-auto border-none"
-                  >
-                    <Settings size={24} className="mr-2" />
-                    <div className="hidden md:flex flex-col items-start">
-                      <span className="font-medium">Settings</span>
-                      <span className="text-xs text-default-500 font-medium hidden 2xl:block text-left">
-                        Update project settings.
-                      </span>
-                    </div>
-                  </Button>
-                </div>
-              </NavLink>
-            </div>
-          ) : (
-            <div className="p-4 flex items-center justify-center grow">
-              <Loader2 className="mr-2 h-8 w-8 animate-spin" />
-            </div>
-          )}
-          <div>
-            <Link to={`/projects`} className="block rounded-md">
-              <Button
-                variant="ghost"
-                className="flex w-full justify-start py-4 h-auto border-none"
-              >
-                <ArrowLeft size={24} className="mr-2" />
-                <div className="hidden md:flex flex-col items-start">
-                  <span className="font-medium">Projects</span>
-                  <span className="text-xs text-default-500 font-medium hidden 2xl:block text-left">
-                    View all your projects.
-                  </span>
-                </div>
-              </Button>
-            </Link>
-          </div>
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-[260px] shrink-0 flex-col border-r border-border bg-white dark:bg-gray-900 transition-transform duration-200 md:static md:translate-x-0 ${
+          open ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex h-14 items-center gap-2 border-b border-border px-4">
+          <Users size={20} className="shrink-0 text-orange-600" />
+          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">
+            {projectName}
+          </h2>
+          <button
+            type="button"
+            className="rounded-md p-1 text-default-500 hover:bg-default-100 md:hidden"
+            onClick={closeOnMobile}
+            aria-label="Close menu"
+          >
+            <X size={18} />
+          </button>
         </div>
-      </div>
-    </div>
+
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
+          {projectId &&
+            NAV_ITEMS.map(({ path, label, icon: Icon }) => (
+              <NavLink
+                key={path}
+                to={`/projects/${projectId}/${path}`}
+                className={linkClass}
+                onClick={closeOnMobile}
+              >
+                <Icon size={18} className="shrink-0" />
+                <span>{label}</span>
+              </NavLink>
+            ))}
+        </nav>
+
+        <div className="border-t border-border p-3">
+          <Link
+            to="/projects"
+            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-default-600 hover:bg-default-100 dark:text-default-400 dark:hover:bg-default-100/10"
+            onClick={closeOnMobile}
+          >
+            <ArrowLeft size={18} />
+            <span>All projects</span>
+          </Link>
+        </div>
+      </aside>
+    </>
   );
 }

@@ -165,8 +165,8 @@ function CollabBoard() {
   };
 
   return (
-    <div className="flex items-center justify-center h-[90vh] transition-all duration-200 ease-out">
-      <div style={{ height: "88%", width: "100%" }}>
+    <div className="flex h-full items-center justify-center transition-all duration-200 ease-out">
+      <div className="h-full w-full">
         {loading || !initialData ? (
           <div className="flex h-full items-center justify-center">
             <Spinner size="lg" color="warning" />

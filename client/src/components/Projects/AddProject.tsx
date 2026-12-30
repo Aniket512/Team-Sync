@@ -16,6 +16,7 @@ import { useAppDispatch } from "../../redux/hooks";
 import { toast } from "react-toastify";
 import { getProjects } from "../../api/urls";
 import apiClient from "../../api/apiClient";
+import { invalidateCache } from "../../api/cache";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 
 const initialState = {
@@ -37,6 +38,7 @@ export default function AddProject() {
       .post(getProjects(), project)
       .then((res) => {
         dispatch(addProject(res?.data));
+        invalidateCache(getProjects());
         setProject(initialState);
         onClose();
       })

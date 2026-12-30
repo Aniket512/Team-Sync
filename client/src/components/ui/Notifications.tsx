@@ -17,6 +17,7 @@ import {
 import apiClient from "../../api/apiClient";
 import { useNavigate } from "react-router-dom";
 import { socket } from "../../configs/SocketProvider";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 
 export const Notifications = () => {
   const [notifications, setNotifications] = useState<NotificationSchema[]>([]);
@@ -56,7 +57,7 @@ export const Notifications = () => {
       })
       .catch((err) => {
         console.error(err);
-        toast.error(err.response.data.message || err.message);
+        toast.error(getErrorMessage(err, "Failed to load notifications"));
       });
   }, []);
 
@@ -93,14 +94,14 @@ export const Notifications = () => {
       })
       .catch((err) => {
         console.error(err);
-        toast.error(err.response.data.message);
+        toast.error(getErrorMessage(err, "Failed to update notification"));
       });
   };
 
   return (
     <Dropdown placement="bottom-end">
       <DropdownTrigger>
-        <div className="mr-2 mt-3 cursor-pointer">
+        <div className="mr-2 cursor-pointer">
           <Badge content={count > 0 ? count : ""}>
             <Bell />
           </Badge>

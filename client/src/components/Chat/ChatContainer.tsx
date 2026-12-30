@@ -3,6 +3,7 @@ import { getUserId } from "../../configs/auth";
 import { useParams } from "react-router-dom";
 import { Message, TypingUser } from "../../utils/types";
 import { getMessagesRoute, sendMessage } from "../../api/urls";
+import { peekCache, setCache } from "../../api/cache";
 import { toast } from "react-toastify";
 import { Socket } from "socket.io-client";
 import moment from "moment";
@@ -18,6 +19,10 @@ type SendMeta = {
 };
 
 const PAGE_SIZE = 30;
+
+type CachedChat = { messages: Message[]; hasMore: boolean };
+
+const chatCacheKey = (projectId: string) => `chat:${projectId}`;
 
 const ChatContainer = ({ socket }: { socket: Socket }) => {
   const chatBottomRef = useRef<HTMLDivElement>(null);
@@ -75,23 +80,31 @@ const ChatContainer = ({ socket }: { socket: Socket }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOnline]);
 
-  // Initial page: latest messages
+  // Initial page: latest messages. Revisit paints the last cache first.
   useEffect(() => {
     if (!projectId) return;
 
-    setMessages([]);
-    setHasMore(true);
-    setLoadingInitial(true);
+    const cached = peekCache<CachedChat>(chatCacheKey(projectId));
+    if (cached) {
+      setMessages(cached.messages || []);
+      setHasMore(cached.hasMore);
+      setLoadingInitial(false);
+    } else {
+      setMessages([]);
+      setHasMore(true);
+      setLoadingInitial(true);
+    }
     stickToBottomRef.current = true;
 
     apiClient
       .post(getMessagesRoute(), { projectId, limit: PAGE_SIZE })
       .then((res) => {
         const data = res.data;
-        // Support both new paginated shape and legacy array (safety)
-        const list = Array.isArray(data) ? data : data?.messages || [];
+        const list = data?.messages || [];
+        const more = Boolean(data?.hasMore);
         setMessages(list);
-        setHasMore(Array.isArray(data) ? false : Boolean(data?.hasMore));
+        setHasMore(more);
+        setCache(chatCacheKey(projectId), { messages: list, hasMore: more });
       })
       .catch((err) => {
         console.error(err);
@@ -99,6 +112,12 @@ const ChatContainer = ({ socket }: { socket: Socket }) => {
       })
       .finally(() => setLoadingInitial(false));
   }, [projectId]);
+
+  // Keep the chat cache in sync so revisiting the page paints the latest messages.
+  useEffect(() => {
+    if (!projectId || loadingInitial) return;
+    setCache(chatCacheKey(projectId), { messages, hasMore });
+  }, [messages, hasMore, projectId, loadingInitial]);
 
   // Load older messages when user scrolls near the top
   const loadOlderMessages = useCallback(async () => {

@@ -13,6 +13,7 @@ import { toast } from "react-toastify";
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
 import { setSurveys } from "../redux/slices/surveySlice";
 import { socket } from "../configs/SocketProvider";
+import { getErrorMessage } from "../utils/getErrorMessage";
 
 export const DetailedSurvey = () => {
   const [survey, setSurvey] = useState<SurveyProps | null>(null);
@@ -33,7 +34,7 @@ export const DetailedSurvey = () => {
           })
           .catch((err) => {
             console.error(err);
-            toast.error(err.response.data.message);
+            toast.error(getErrorMessage(err, "Failed to load survey"));
           });
 
         apiClient
@@ -47,7 +48,7 @@ export const DetailedSurvey = () => {
           })
           .catch((err) => {
             console.error(err);
-            toast.error(err.response.data.message);
+            toast.error(getErrorMessage(err, "Failed to load survey"));
           });
       }
     })();
@@ -97,7 +98,9 @@ export const DetailedSurvey = () => {
             }
             return survey;
           });
-          dispatch(setSurveys(updatedSurveys));
+          if (projectId) {
+            dispatch(setSurveys({ projectId, surveys: updatedSurveys }));
+          }
           res &&
             res.data &&
             res.data.notifications.forEach((notification: NotificationSchema) => {
@@ -151,7 +154,7 @@ export const DetailedSurvey = () => {
   }, []);
 
   return (
-    <div className="p-4 h-[calc(100vh-4.5rem)] flex flex-col overflow-y-auto">
+    <div className="flex min-h-full flex-col p-4 md:p-6">
       {survey ? (
         <div className="space-y-6">
           <div>
@@ -214,7 +217,7 @@ export const DetailedSurvey = () => {
         </div>
       ) : (
         <div className="grow flex items-center justify-center">
-          <Loader2 className="w-16 h-16 animate-spin" />
+          <Loader2 className="h-6 w-6 animate-spin text-default-400" />
         </div>
       )}
     </div>

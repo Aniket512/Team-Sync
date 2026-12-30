@@ -33,7 +33,7 @@ export const DetailedTask = () => {
   }, [dispatch, taskId]);
 
   return (
-    <div className="flex justify-between m-4 md:m-10 flex-col md:flex-row gap-4 md:gap-2">
+    <div className="flex min-h-full justify-between p-4 md:p-6 flex-col md:flex-row gap-4 md:gap-2">
       <div className="flex flex-col md:w-3/4 gap-2">
         {task && <TaskDescription />}
         <Divider />

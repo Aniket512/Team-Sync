@@ -8,6 +8,8 @@ import { getOrUpdateProject } from "../api/urls";
 import { setCurrentProject } from "../redux/slices/projectSlice";
 import { toast } from "react-toastify";
 import apiClient from "../api/apiClient";
+import { setCache } from "../api/cache";
+import { getErrorMessage } from "../utils/getErrorMessage";
 
 export default function Settings() {
   const [isLoading, setIsLoading] = useState(false);
@@ -43,12 +45,14 @@ export default function Settings() {
       .patch(getOrUpdateProject(currentProject?._id), formState)
       .then((res) => {
         dispatch(setCurrentProject(res?.data));
+        if (currentProject?._id) {
+          setCache(getOrUpdateProject(currentProject._id), res?.data);
+        }
         toast.success("Project Details updated Successfully");
       })
       .catch((err) => {
         toast.error(
-          err.response.data.message ||
-            "An error occured updating project details"
+          getErrorMessage(err, "An error occured updating project details")
         );
       })
       .finally(() => setIsLoading(false));
@@ -56,7 +60,7 @@ export default function Settings() {
   const isAdmin = currentProject?.createdBy === userId;
 
   return (
-    <div className="h-[calc(100vh-4.5rem)] flex flex-col p-4">
+    <div className="flex min-h-full flex-col p-4 md:p-6">
       <div className="">
         <div className="space-y-6 p-6">
           <div>

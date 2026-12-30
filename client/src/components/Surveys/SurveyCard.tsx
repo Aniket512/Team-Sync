@@ -10,8 +10,9 @@ import { Loader2 } from "lucide-react";
 import { SurveyProps } from "../../utils/types";
 import { getUserId } from "../../configs/auth";
 import { MyButton } from "../ui/MyButton";
-import { Link } from "react-router-dom";
-import { getOrUpdateSurvey } from "../../api/urls";
+import { Link, useParams } from "react-router-dom";
+import { getOrUpdateSurvey, getSurveys } from "../../api/urls";
+import { invalidateCache } from "../../api/cache";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { setSurveys } from "../../redux/slices/surveySlice";
 import { toast } from "react-toastify";
@@ -19,16 +20,21 @@ import apiClient from "../../api/apiClient";
 
 export default function SurveyCard({ survey }: { survey: SurveyProps }) {
   const [isDeleteLoading, setIsDeleteLoading] = useState(false);
-  const {surveys} = useAppSelector((state) => state.surveys);
+  const { surveys } = useAppSelector((state) => state.surveys);
   const dispatch = useAppDispatch();
   const currentUserId = getUserId();
+  const { projectId } = useParams();
 
   const handleDeleteSurvey = async () => {
     setIsDeleteLoading(true);
-    if(survey._id){
-      apiClient.delete(getOrUpdateSurvey(survey._id)).then((res) => {        
+    if (survey._id) {
+      apiClient.delete(getOrUpdateSurvey(survey._id)).then(() => {
         const updatedSurveys = surveys.filter((sur) => sur._id !== survey._id);
-        dispatch(setSurveys(updatedSurveys));
+        const listProjectId = survey.projectId || projectId;
+        if (listProjectId) {
+          dispatch(setSurveys({ projectId: listProjectId, surveys: updatedSurveys }));
+          invalidateCache(getSurveys(listProjectId));
+        }
       })
       .catch((err) => {
         console.error(err);

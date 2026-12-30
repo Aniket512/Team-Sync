@@ -13,7 +13,8 @@ import { SurveyInput } from "../../utils/types";
 import { MyButton } from "../ui/MyButton";
 import { useForm, SubmitHandler, useFieldArray } from "react-hook-form";
 import { Trash2 } from "lucide-react";
-import { createSurvey } from "../../api/urls";
+import { createSurvey, getSurveys } from "../../api/urls";
+import { invalidateCache } from "../../api/cache";
 import apiClient from "../../api/apiClient";
 import { useParams } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -56,6 +57,9 @@ export default function CreateSurvey() {
       .post(createSurvey(), body)
       .then((res) => {
         disptach(addSurvey(res?.data?.survey));
+        if (projectId) {
+          invalidateCache(getSurveys(projectId));
+        }
         toast.success("Survey created successfully.");
         reset(initialState);
         onClose();

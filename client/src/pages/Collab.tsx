@@ -11,7 +11,7 @@ function Collab() {
       {startCollab ? (
         <CollabBoard />
       ) : (
-        <div className="flex h-[90vh] justify-center items-center">
+        <div className="flex min-h-full justify-center items-center p-4">
           <Card className="max-w-[400px] min-h-[150px]">
             <CardBody>
               <div className="flex justify-between md:flex-col gap-2">

@@ -11,11 +11,12 @@ import {
 import { MyButton } from "../ui/MyButton";
 import { useAppDispatch } from "../../redux/hooks";
 import { toast } from "react-toastify";
-import { addTask } from "../../api/urls";
+import { addTask, getTasks } from "../../api/urls";
 import apiClient from "../../api/apiClient";
 import { useParams } from "react-router-dom";
 import { addNewTask } from "../../redux/slices/taskSlice";
 import { getErrorMessage } from "../../utils/getErrorMessage";
+import { invalidateCache } from "../../api/cache";
 
 export default function AddTask() {
   const { isOpen, onOpen, onOpenChange, onClose } = useDisclosure();
@@ -36,6 +37,10 @@ export default function AddTask() {
       .post(addTask(), body)
       .then((res) => {
         dispatch(addNewTask(res?.data));
+        // Drop the cached task list so the next visit shows the new task.
+        if (projectId) {
+          invalidateCache(getTasks(projectId));
+        }
         setTaskName("");
         onClose();
       })

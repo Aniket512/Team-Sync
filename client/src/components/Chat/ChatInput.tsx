@@ -5,8 +5,9 @@ import { useTheme } from "next-themes";
 import { socket } from "../../configs/SocketProvider";
 import { getUserId, getUserName } from "../../configs/auth";
 import { useParams } from "react-router-dom";
-import apiClient from "../../api/apiClient";
 import { getTasks } from "../../api/urls";
+import { cachedGet, peekCache } from "../../api/cache";
+import { useAppSelector } from "../../redux/hooks";
 
 type Member = { _id: string; name: string; avatar?: string };
 
@@ -131,19 +132,36 @@ const ChatInput = ({ handleSendMsg, members = [] }: Props) => {
   const userName = getUserName();
   const { projectId } = useParams();
 
+  const { tasks, tasksProjectId } = useAppSelector((state) => state.tasks);
+
+  // Load the task list only when the user opens the #task picker.
+  // This avoids an extra API call every time Chat is opened.
   useEffect(() => {
-    if (!projectId) return;
+    if (!projectId || !showTaskEmbed) return;
+
+    if (tasksProjectId === projectId) {
+      setAllTasks(tasks);
+      setTasksLoaded(true);
+      setLoadingTasks(false);
+      return;
+    }
+
+    const url = getTasks(projectId);
+    const cached = peekCache<any[]>(url);
+    if (cached) {
+      setAllTasks(cached);
+      setTasksLoaded(true);
+    }
 
     let cancelled = false;
-    setTasksLoaded(false);
-    setAllTasks([]);
-    setLoadingTasks(true);
+    if (!cached) {
+      setLoadingTasks(true);
+    }
 
-    apiClient
-      .get(getTasks(projectId))
-      .then((res) => {
+    cachedGet<any[]>(url)
+      .then((data) => {
         if (cancelled) return;
-        setAllTasks(res.data || []);
+        setAllTasks(data || []);
         setTasksLoaded(true);
       })
       .catch(console.error)
@@ -154,7 +172,7 @@ const ChatInput = ({ handleSendMsg, members = [] }: Props) => {
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [projectId, showTaskEmbed, tasks, tasksProjectId]);
 
   const handleTyping = useCallback(() => {
     if (!projectId) return;

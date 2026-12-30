@@ -1,19 +1,21 @@
-import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { Menu } from "lucide-react";
 import { Outlet, useNavigate, useParams } from "react-router-dom";
 import { Notifications } from "../components/ui/Notifications";
 import { UserNav } from "../components/ui/UserNav";
 import { Button } from "@nextui-org/react";
 import Sidebar from "../components/Dashboard/Sidebar";
 import { ThemeSwitcher } from "../components/ui/ThemeSwitcher";
-import { useAppDispatch } from "../redux/hooks";
+import { useAppDispatch, useAppSelector } from "../redux/hooks";
 import { setCurrentProject } from "../redux/slices/projectSlice";
 import { getOrUpdateProject } from "../api/urls";
 import { getUserId } from "../configs/auth";
 import { connectSocket, socket } from "../configs/SocketProvider";
-import apiClient from "../api/apiClient";
 import { toast } from "react-toastify";
 import { getErrorMessage } from "../utils/getErrorMessage";
+import { cachedGet, peekCache } from "../api/cache";
+import { PageLoader } from "../components/ui/PageLoader";
+import { ProjectDetails } from "../utils/types";
 
 export const DashboardLayout = () => {
   const { projectId } = useParams();
@@ -22,17 +24,26 @@ export const DashboardLayout = () => {
   const dispatch = useAppDispatch();
   const socketRef = useRef(socket);
   const navigate = useNavigate();
+  const currentProject = useAppSelector((state) => state.projects.currentProject);
 
   useEffect(() => {
     if (!projectId) {
       return;
     }
+
+    const url = getOrUpdateProject(projectId);
+    const cached = peekCache<ProjectDetails>(url);
+
+    // Paint cached project details immediately so the shell does not wait.
+    if (cached && currentProject?._id !== projectId) {
+      dispatch(setCurrentProject(cached));
+    }
+
     let cancelled = false;
-    apiClient
-      .get(getOrUpdateProject(projectId))
-      .then((res) => {
+    cachedGet<ProjectDetails>(url)
+      .then((data) => {
         if (!cancelled) {
-          dispatch(setCurrentProject(res?.data));
+          dispatch(setCurrentProject(data));
         }
       })
       .catch((err) => {
@@ -45,6 +56,8 @@ export const DashboardLayout = () => {
     return () => {
       cancelled = true;
     };
+    // currentProject is read only to skip a redundant paint; fetch still runs on project change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch, projectId, navigate]);
 
   // Register presence on mount, project change, and every socket reconnect
@@ -69,33 +82,33 @@ export const DashboardLayout = () => {
   }, [userId, projectId]);
 
   return (
-    <div className="flex-col">
-      <div className="flex h-full">
-        <Sidebar open={sidebarOpen} setOpen={setSidebarOpen} />
-        <main className="grow h-full flex flex-col max-h-full overflow-x-hidden">
-          <header className="px-3 py-1 border-b border-border h-[4.5rem] flex items-center">
-            <div className="flex items-center grow">
-              <Button
-                onClick={() => setSidebarOpen((prev) => !prev)}
-                variant="bordered"
-                isIconOnly
-                className={`transition-all duration-100 md:hidden 
-                  ${sidebarOpen ? "ml-[4.5rem]" : "ml-0"}`}
-              >
-                {sidebarOpen ? <ChevronLeft /> : <ChevronRight />}
-              </Button>
-              <div className="ml-auto flex items-center gap-2">
-                <Notifications />
-                <UserNav />
-                <ThemeSwitcher />
-              </div>
-            </div>
-          </header>
-          <div className="grow flex flex-col">
-            <Outlet />
+    // Full viewport shell: sidebar stays put, only the main pane scrolls.
+    <div className="flex h-dvh overflow-hidden bg-background">
+      <Sidebar open={sidebarOpen} setOpen={setSidebarOpen} />
+      <main className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3">
+          <Button
+            onClick={() => setSidebarOpen((prev) => !prev)}
+            variant="light"
+            isIconOnly
+            className="md:hidden"
+            aria-label="Open menu"
+          >
+            <Menu size={20} />
+          </Button>
+          <div className="ml-auto flex items-center gap-2">
+            <Notifications />
+            <UserNav />
+            <ThemeSwitcher />
           </div>
-        </main>
-      </div>
+        </header>
+        {/* Lazy pages load inside this pane so the sidebar never unmounts */}
+        <div className="min-h-0 flex-1 overflow-auto">
+          <Suspense fallback={<PageLoader />}>
+            <Outlet />
+          </Suspense>
+        </div>
+      </main>
     </div>
   );
 };

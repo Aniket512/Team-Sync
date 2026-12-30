@@ -1,4 +1,5 @@
-import { Image, Link } from "@nextui-org/react";
+import { Image } from "@nextui-org/react";
+import { Link } from "react-router-dom";
 import { Wifi } from "lucide-react";
 import { MyButton } from "../components/ui/MyButton";
 import { ThemeSwitcher } from "../components/ui/ThemeSwitcher";
@@ -18,7 +19,7 @@ export default function Home() {
       <header className="border-b border-border">
         <nav className="max-w-6xl mx-auto container flex justify-between items-center py-4">
           <div>
-            <Link href="/">
+            <Link to="/">
               <Image src="/logo.png" alt="app logo" width={120} />
             </Link>
             <ul>
@@ -30,13 +31,13 @@ export default function Home() {
 
           <div className="flex gap-2">
             {user ? (
-              <MyButton as={Link} href="/projects" color="slate">
-                Dashboard
-              </MyButton>
+              <Link to="/projects">
+                <MyButton color="slate">Dashboard</MyButton>
+              </Link>
             ) : (
-              <MyButton as={Link} href="/login" color="slate">
-                Sign In
-              </MyButton>
+              <Link to="/login">
+                <MyButton color="slate">Sign In</MyButton>
+              </Link>
             )}
             <ThemeSwitcher />
           </div>
@@ -61,9 +62,9 @@ export default function Home() {
               <div className="text-xl md:text-3xl tracking-tighter text-secondary-foreground">
                 Empower Your Community with Real-Time Social Interaction
               </div>
-              <MyButton as={Link} href="/login" color="slate">
-                Get Started
-              </MyButton>
+              <Link to="/login">
+                <MyButton color="slate">Get Started</MyButton>
+              </Link>
             </div>
           </div>
           <div className="mt-8 relative space-y-6">

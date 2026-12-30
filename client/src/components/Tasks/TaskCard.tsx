@@ -20,7 +20,7 @@ export default function TaskCard({ task }: { task: TaskCardProps }) {
   };
 
   return (
-    <Card className="max-w-[400px] min-h-[150px]">
+    <Card className="min-h-[150px]">
       <CardHeader className="flex gap-3">
         <div className="flex flex-col">
           <h4 className="text-md font-semibold leading-none text-default-600">

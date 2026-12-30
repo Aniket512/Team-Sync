@@ -7,17 +7,25 @@ import AddProject from "../components/Projects/AddProject";
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
 import { setProjects } from "../redux/slices/projectSlice";
 import { getProjects } from "../api/urls";
-import apiClient from "../api/apiClient";
+import { cachedGet, peekCache } from "../api/cache";
+import { ProjectProps } from "../utils/types";
 
 export default function Projects() {
   const { projects } = useAppSelector((state) => state.projects);
   const dispatch = useAppDispatch();
 
   useEffect(() => {
-    apiClient
-      .get(getProjects())
-      .then((res) => {
-        dispatch(setProjects(res?.data));
+    const url = getProjects();
+    const cached = peekCache<ProjectProps[]>(url);
+    if (cached) {
+      dispatch(setProjects(cached));
+    }
+    cachedGet<ProjectProps[]>(url)
+      .then((data) => {
+        dispatch(setProjects(data));
+      })
+      .catch((err) => {
+        console.error(err);
       });
   }, [dispatch]);
   

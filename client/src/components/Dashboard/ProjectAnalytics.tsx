@@ -5,14 +5,13 @@ import {
   MessageSquare,
   CheckCircle,
   ClipboardList,
-  Loader2,
   Target,
   Vote,
   Users,
 } from "lucide-react";
-import apiClient from "../../api/apiClient";
 import { useParams, Link } from "react-router-dom";
 import { getAnalytics } from "../../api/urls";
+import { cachedGet, peekCache } from "../../api/cache";
 
 const STATUS_ORDER = ["backlog", "todo", "in_progress", "in_review", "done"];
 
@@ -74,19 +73,26 @@ const CompletionRing = ({
 
 const ProjectAnalytics = () => {
   const { projectId } = useParams();
-  const [analytics, setAnalytics] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const cached = projectId ? peekCache<any>(getAnalytics(projectId)) : undefined;
+  const [analytics, setAnalytics] = useState<any>(cached || null);
+  const [loading, setLoading] = useState(!cached);
 
   useEffect(() => {
     if (!projectId) return;
 
-    let cancelled = false;
-    setLoading(true);
+    const url = getAnalytics(projectId);
+    const fromCache = peekCache<any>(url);
+    if (fromCache) {
+      setAnalytics(fromCache);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
 
-    apiClient
-      .get(getAnalytics(projectId))
-      .then((res) => {
-        if (!cancelled) setAnalytics(res.data);
+    let cancelled = false;
+    cachedGet(url)
+      .then((data) => {
+        if (!cancelled) setAnalytics(data);
       })
       .catch((err) => {
         console.error("Failed to fetch analytics", err);
@@ -104,8 +110,13 @@ const ProjectAnalytics = () => {
     return (
       <div className="space-y-4">
         <h3 className="text-xl font-semibold tracking-tight">Overview</h3>
-        <div className="flex justify-center py-12">
-          <Loader2 className="w-8 h-8 animate-spin text-default-400" />
+        <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-20 animate-pulse rounded-xl bg-default-100 dark:bg-default-50/10"
+            />
+          ))}
         </div>
       </div>
     );

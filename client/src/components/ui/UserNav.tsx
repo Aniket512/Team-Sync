@@ -60,8 +60,12 @@ export function UserNav() {
           </div>
         </DropdownItem>
         <DropdownSection>
-          <DropdownItem href="/invitations">Invitations</DropdownItem>
-          <DropdownItem href="/projects">Projects</DropdownItem>
+          <DropdownItem onPress={() => navigate("/invitations")}>
+            Invitations
+          </DropdownItem>
+          <DropdownItem onPress={() => navigate("/projects")}>
+            Projects
+          </DropdownItem>
         </DropdownSection>
         <DropdownItem
           color="danger"

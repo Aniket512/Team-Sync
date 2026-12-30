@@ -96,7 +96,7 @@ export type InvitationSchema = {
 }
 
 export type SidebarProps = {
-  open: Boolean,
+  open: boolean;
   setOpen: (value: boolean) => void;
 }
 

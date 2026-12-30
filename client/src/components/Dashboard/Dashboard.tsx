@@ -33,7 +33,7 @@ export default function Dashboard() {
   }, [currentProject?._id]);
 
   return (
-    <div className="h-[calc(100vh-4.5rem)] flex flex-col p-4 overflow-auto">
+    <div className="flex min-h-full flex-col p-4 md:p-6">
       <div className="flex-col md:flex">
         <div className="flex-1 space-y-4">
           <div className="flex items-center justify-between space-y-2">
@@ -52,7 +52,7 @@ export default function Dashboard() {
                 </CardHeader>
                 <CardBody>
                   <div className="text-2xl font-bold">
-                    {currentProject?.members.length}
+                    {currentProject?.members?.length ?? 0}
                   </div>
                   <p className="text-xs text-default-500 font-semibold">
                     Members have joined.
